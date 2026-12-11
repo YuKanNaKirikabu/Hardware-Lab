@@ -1,0 +1,1544 @@
+[
+  {
+    "slug": "game-boy",
+    "title": "Game Boy",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Game Boy",
+    "year": 1989,
+    "shape": "gb",
+    "profile": "battery",
+    "color": "#b5b69d",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Монохромный LCD",
+      "Питание": "4 × AA",
+      "Носитель": "Картридж Game Boy"
+    },
+    "fact": "Контрастность экрана регулируется отдельным колесом.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.ifixit.com/Device/Game_Boy"
+    ],
+    "aliases": [
+      "Game Boy"
+    ],
+    "platform": "Game Boy",
+    "features": [
+      "Портативная",
+      "Монохромный LCD"
+    ]
+  },
+  {
+    "slug": "game-boy-pocket",
+    "title": "Game Boy Pocket",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Game Boy",
+    "year": 1996,
+    "shape": "pocket",
+    "profile": "battery",
+    "color": "#87a8b8",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Монохромный LCD",
+      "Питание": "2 × AAA",
+      "Носитель": "Картридж Game Boy"
+    },
+    "fact": "Более тонкая модель перешла на два элемента AAA.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Game Boy Pocket"
+    ],
+    "platform": "Game Boy",
+    "features": [
+      "Портативная",
+      "Монохромный LCD"
+    ]
+  },
+  {
+    "slug": "game-boy-color",
+    "title": "Game Boy Color",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Game Boy",
+    "year": 1998,
+    "shape": "gbc",
+    "profile": "battery",
+    "color": "#8866b7",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Цветной LCD",
+      "Питание": "2 × AA",
+      "Носитель": "Game Boy / Game Boy Color"
+    },
+    "fact": "Цветной экран расширил палитру совместимых игр.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Game Boy Color"
+    ],
+    "platform": "Game Boy",
+    "features": [
+      "Портативная",
+      "Цветной LCD"
+    ]
+  },
+  {
+    "slug": "game-boy-advance",
+    "title": "Game Boy Advance",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Game Boy Advance",
+    "year": 2001,
+    "shape": "gba",
+    "profile": "battery",
+    "color": "#7662ac",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Цветной LCD",
+      "Питание": "2 × AA",
+      "Носитель": "GBA / GB / GBC"
+    },
+    "fact": "Горизонтальный корпус добавил плечевые кнопки L и R.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Game Boy Advance"
+    ],
+    "platform": "Game Boy Advance",
+    "features": [
+      "Портативная",
+      "Цветной LCD"
+    ]
+  },
+  {
+    "slug": "game-boy-advance-sp",
+    "title": "Game Boy Advance SP",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Game Boy Advance",
+    "year": 2003,
+    "shape": "sp",
+    "profile": "fold",
+    "color": "#49629e",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Один складной LCD",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "GBA / GB / GBC"
+    },
+    "fact": "AGS-001 использует переднюю подсветку, AGS-101 — заднюю.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Game Boy Advance SP"
+    ],
+    "platform": "Game Boy Advance",
+    "features": [
+      "Портативная",
+      "Один складной LCD"
+    ]
+  },
+  {
+    "slug": "nintendo-ds",
+    "title": "Nintendo DS",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo DS",
+    "year": 2004,
+    "shape": "ds",
+    "profile": "fold",
+    "color": "#929aab",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Два LCD, нижний сенсорный",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "DS / GBA"
+    },
+    "fact": "В исходной модели есть отдельный слот для картриджей GBA.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "DS"
+    ],
+    "platform": "Nintendo DS",
+    "features": [
+      "Портативная",
+      "Два LCD, нижний сенсорный"
+    ]
+  },
+  {
+    "slug": "nintendo-ds-lite",
+    "title": "Nintendo DS Lite",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo DS",
+    "year": 2006,
+    "shape": "ds-lite",
+    "profile": "fold",
+    "color": "#a6c5dc",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Два LCD, нижний сенсорный",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "DS / GBA"
+    },
+    "fact": "Шлейф верхнего экрана проходит через шарнир.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.ifixit.com/Guide/Nintendo+DS+Lite+Disassembly/86279"
+    ],
+    "aliases": [
+      "DS Lite"
+    ],
+    "platform": "Nintendo DS",
+    "features": [
+      "Портативная",
+      "Два LCD, нижний сенсорный"
+    ]
+  },
+  {
+    "slug": "nintendo-dsi",
+    "title": "Nintendo DSi",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo DS",
+    "year": 2008,
+    "shape": "dsi",
+    "profile": "fold",
+    "color": "#779ba2",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Два LCD, нижний сенсорный",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "DS / SD"
+    },
+    "fact": "Появились камеры и слот SD. Слот для GBA убрали.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "DSi"
+    ],
+    "platform": "Nintendo DS",
+    "features": [
+      "Портативная",
+      "Два LCD, нижний сенсорный"
+    ]
+  },
+  {
+    "slug": "nintendo-3ds",
+    "title": "Nintendo 3DS",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo 3DS",
+    "year": 2011,
+    "shape": "3ds",
+    "profile": "fold",
+    "color": "#478f9a",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Верхний автостереоскопический LCD",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "3DS / DS / SD"
+    },
+    "fact": "Глубину стереоизображения верхнего экрана задаёт ползунок.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "3DS"
+    ],
+    "platform": "Nintendo 3DS",
+    "features": [
+      "Портативная",
+      "Верхний автостереоскопический LCD"
+    ]
+  },
+  {
+    "slug": "nintendo-2ds",
+    "title": "Nintendo 2DS",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo 3DS",
+    "year": 2013,
+    "shape": "2ds",
+    "profile": "fold",
+    "color": "#525c7a",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Две области LCD, изображение 2D",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "3DS / DS / SD"
+    },
+    "fact": "У моноблочной 2DS нет шарнира. Два окна корпуса открывают области одной LCD-панели.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "2DS"
+    ],
+    "platform": "Nintendo 3DS",
+    "features": [
+      "Портативная",
+      "Две области LCD, изображение 2D"
+    ]
+  },
+  {
+    "slug": "new-nintendo-3ds",
+    "title": "New Nintendo 3DS",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "New Nintendo 3DS",
+    "year": 2014,
+    "shape": "new3ds",
+    "profile": "fold",
+    "color": "#c8c0b3",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Верхний 3D LCD",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "3DS / DS / microSD"
+    },
+    "fact": "Второй орган аналогового управления C Stick расположен над лицевыми кнопками.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "New 3DS"
+    ],
+    "platform": "New Nintendo 3DS",
+    "features": [
+      "Портативная",
+      "Верхний 3D LCD"
+    ]
+  },
+  {
+    "slug": "new-nintendo-3ds-xl",
+    "title": "New Nintendo 3DS XL",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "New Nintendo 3DS",
+    "year": 2014,
+    "shape": "new3ds-xl",
+    "profile": "fold",
+    "color": "#68718c",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "Увеличенные экраны, верхний 3D LCD",
+      "Питание": "Съёмный аккумулятор",
+      "Носитель": "3DS / DS / microSD"
+    },
+    "fact": "В Японии крупная версия носит обозначение LL.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "New 3DS XL"
+    ],
+    "platform": "New Nintendo 3DS",
+    "features": [
+      "Портативная",
+      "Увеличенные экраны, верхний 3D LCD"
+    ]
+  },
+  {
+    "slug": "wii",
+    "title": "Nintendo Wii",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Wii",
+    "year": 2006,
+    "shape": "wii",
+    "profile": "disc",
+    "color": "#d1d1c9",
+    "specs": {
+      "Формат": "Стационарная",
+      "Экран": "Вывод на телевизор",
+      "Питание": "Внешний блок питания",
+      "Носитель": "Оптический диск Wii"
+    },
+    "fact": "Привод исходной Wii втягивает диск через щель.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Wii"
+    ],
+    "platform": "Wii",
+    "features": [
+      "Стационарная",
+      "Вывод на телевизор"
+    ]
+  },
+  {
+    "slug": "wii-mini",
+    "title": "Nintendo Wii mini",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Wii",
+    "year": 2012,
+    "shape": "wii-mini",
+    "profile": "disc",
+    "color": "#bc615e",
+    "specs": {
+      "Формат": "Стационарная",
+      "Экран": "Вывод на телевизор",
+      "Питание": "Внешний блок питания",
+      "Носитель": "Оптический диск Wii"
+    },
+    "fact": "Крышка привода открывается сверху. Первой модель получила Канада.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Wii mini"
+    ],
+    "platform": "Wii",
+    "features": [
+      "Стационарная",
+      "Вывод на телевизор"
+    ]
+  },
+  {
+    "slug": "wii-u",
+    "title": "Nintendo Wii U",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Wii U",
+    "year": 2012,
+    "shape": "wii-u",
+    "profile": "disc",
+    "color": "#636776",
+    "specs": {
+      "Формат": "Стационарная",
+      "Экран": "ТВ и отдельный Wii U GamePad",
+      "Питание": "Внешний блок питания",
+      "Носитель": "Диски Wii U / Wii"
+    },
+    "fact": "Экран контроллера и системный блок находятся в отдельных корпусах.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html"
+    ],
+    "aliases": [
+      "Wii U"
+    ],
+    "platform": "Wii U",
+    "features": [
+      "Стационарная",
+      "ТВ и отдельный Wii U GamePad"
+    ]
+  },
+  {
+    "slug": "nintendo-switch",
+    "title": "Nintendo Switch",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo Switch",
+    "year": 2017,
+    "shape": "switch",
+    "profile": "hybrid",
+    "color": "#546172",
+    "specs": {
+      "Формат": "Гибридная",
+      "Экран": "LCD 6,2″",
+      "Питание": "Встроенный аккумулятор",
+      "Носитель": "Игровая карта / microSD"
+    },
+    "fact": "Контроллеры Joy-Con сдвигаются по направляющим корпуса.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/us/gaming-systems/switch/compare/"
+    ],
+    "aliases": [
+      "Switch"
+    ],
+    "platform": "Nintendo Switch",
+    "features": [
+      "Гибридная",
+      "LCD 6,2″"
+    ]
+  },
+  {
+    "slug": "nintendo-switch-lite",
+    "title": "Nintendo Switch Lite",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo Switch",
+    "year": 2019,
+    "shape": "lite",
+    "profile": "hybrid",
+    "color": "#43b4a9",
+    "specs": {
+      "Формат": "Портативная",
+      "Экран": "LCD 5,5″",
+      "Питание": "Встроенный аккумулятор",
+      "Носитель": "Игровая карта / microSD"
+    },
+    "fact": "Органы управления встроены в общий корпус. Модель рассчитана на портативный режим.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/us/gaming-systems/switch/compare/",
+      "https://www.ifixit.com/Guide/Nintendo+Switch+Lite+Battery+Replacement/137383"
+    ],
+    "aliases": [
+      "Switch Lite",
+      "свитч лайт",
+      "нинтендо свитч лайт"
+    ],
+    "platform": "Nintendo Switch",
+    "features": [
+      "Портативная",
+      "LCD 5,5″"
+    ]
+  },
+  {
+    "slug": "nintendo-switch-oled",
+    "title": "Nintendo Switch OLED",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo Switch",
+    "year": 2021,
+    "shape": "oled",
+    "profile": "hybrid",
+    "color": "#d9dce2",
+    "specs": {
+      "Формат": "Гибридная",
+      "Экран": "OLED 7″",
+      "Питание": "Встроенный аккумулятор",
+      "Носитель": "Игровая карта / microSD"
+    },
+    "fact": "Широкая задняя опора позволяет плавно менять угол наклона.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/us/gaming-systems/switch/compare/"
+    ],
+    "aliases": [
+      "Switch OLED"
+    ],
+    "platform": "Nintendo Switch",
+    "features": [
+      "Гибридная",
+      "OLED 7″"
+    ]
+  },
+  {
+    "slug": "nintendo-switch-2",
+    "title": "Nintendo Switch 2",
+    "brand": "Nintendo",
+    "category": "nintendo",
+    "series": "Nintendo Switch 2",
+    "year": 2025,
+    "shape": "switch2",
+    "profile": "hybrid",
+    "color": "#454b59",
+    "specs": {
+      "Формат": "Гибридная",
+      "Экран": "LCD 7,9″",
+      "Питание": "Встроенный аккумулятор",
+      "Носитель": "Игровая карта / microSD Express"
+    },
+    "fact": "Joy-Con 2 крепятся к корпусу магнитами. Для расширения памяти используются карты microSD Express.",
+    "sources": [
+      "https://www.nintendo.co.jp/corporate/en/history/index.html",
+      "https://press.nintendo.com/CompanyHistory",
+      "https://www.nintendo.com/us/gaming-systems/switch-2/tech-specs/"
+    ],
+    "aliases": [
+      "Switch 2"
+    ],
+    "platform": "Nintendo Switch 2",
+    "features": [
+      "Гибридная",
+      "LCD 7,9″"
+    ]
+  },
+  {
+    "slug": "dualshock",
+    "title": "DualShock",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation",
+    "year": 1997,
+    "shape": "ds1",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "PlayStation",
+      "Подключение": "Кабель, разъём PlayStation",
+      "Питание": "От консоли",
+      "Стики": "Симметричные"
+    },
+    "fact": "Два аналоговых стика и вибромоторы разной массы.",
+    "sources": [
+      "https://www.playstation.com/en-us/playstation-history/1994-ps-one/"
+    ],
+    "platform": "PlayStation",
+    "features": [
+      "Кабель, разъём PlayStation",
+      "От консоли"
+    ],
+    "aliases": [
+      "PlayStation"
+    ]
+  },
+  {
+    "slug": "dualshock-2",
+    "title": "DualShock 2",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation 2",
+    "year": 2000,
+    "shape": "ds2",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "PlayStation 2",
+      "Подключение": "Кабель, разъём PlayStation",
+      "Питание": "От консоли",
+      "Стики": "Симметричные"
+    },
+    "fact": "Большинство лицевых кнопок различает силу нажатия.",
+    "sources": [
+      "https://www.playstation.com/en-us/playstation-history/2000-ps2-psp/"
+    ],
+    "platform": "PlayStation 2",
+    "features": [
+      "Кабель, разъём PlayStation",
+      "От консоли"
+    ],
+    "aliases": [
+      "PlayStation 2"
+    ]
+  },
+  {
+    "slug": "dualshock-3",
+    "title": "DualShock 3",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation 3",
+    "year": 2007,
+    "shape": "ds3",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "PlayStation 3",
+      "Подключение": "Bluetooth / Mini-USB",
+      "Питание": "Встроенный аккумулятор",
+      "Стики": "Симметричные"
+    },
+    "fact": "Виброотдача сочетается с датчиками движения Sixaxis.",
+    "sources": [
+      "https://www.playstation.com/en-us/playstation-history/2006-ps3/"
+    ],
+    "platform": "PlayStation 3",
+    "features": [
+      "Bluetooth / Mini-USB",
+      "Встроенный аккумулятор"
+    ],
+    "aliases": [
+      "PlayStation 3"
+    ]
+  },
+  {
+    "slug": "dualshock-4",
+    "title": "DualShock 4",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation 4",
+    "year": 2013,
+    "shape": "ds4",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "PlayStation 4",
+      "Подключение": "Bluetooth / Micro-USB",
+      "Питание": "Встроенный аккумулятор",
+      "Стики": "Симметричные"
+    },
+    "fact": "Сенсорная панель одновременно служит нажимаемой кнопкой.",
+    "sources": [
+      "https://www.playstation.com/en-us/accessories/dualshock-4-wireless-controller/"
+    ],
+    "platform": "PlayStation 4",
+    "features": [
+      "Bluetooth / Micro-USB",
+      "Встроенный аккумулятор"
+    ],
+    "aliases": [
+      "дуалшок 4"
+    ]
+  },
+  {
+    "slug": "dualsense",
+    "title": "DualSense",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation 5",
+    "year": 2020,
+    "shape": "sense",
+    "profile": "pad",
+    "color": "#d9dce3",
+    "specs": {
+      "Совместимость": "PlayStation 5",
+      "Подключение": "Bluetooth / USB-C",
+      "Питание": "Встроенный аккумулятор",
+      "Стики": "Симметричные"
+    },
+    "fact": "Приводы адаптивных триггеров меняют сопротивление L2 и R2.",
+    "sources": [
+      "https://www.playstation.com/en-us/accessories/dualsense-wireless-controller/"
+    ],
+    "platform": "PlayStation 5",
+    "features": [
+      "Bluetooth / USB-C",
+      "Встроенный аккумулятор"
+    ],
+    "aliases": [
+      "дуалсенс"
+    ]
+  },
+  {
+    "slug": "dualsense-edge",
+    "title": "DualSense Edge",
+    "brand": "Sony",
+    "category": "controllers",
+    "series": "PlayStation 5",
+    "year": 2023,
+    "shape": "edge",
+    "profile": "pad",
+    "color": "#d9dce3",
+    "specs": {
+      "Совместимость": "PlayStation 5",
+      "Подключение": "Bluetooth / USB-C",
+      "Питание": "Встроенный аккумулятор",
+      "Стики": "Симметричные"
+    },
+    "fact": "Сменные модули стиков извлекаются после отпирания передней панели.",
+    "sources": [
+      "https://blog.playstation.com/2022/08/23/introducing-the-dualsense-edge-wireless-controller-the-ultra-customizable-controller-for-playstation-5/"
+    ],
+    "platform": "PlayStation 5",
+    "features": [
+      "Bluetooth / USB-C",
+      "Встроенный аккумулятор"
+    ],
+    "aliases": [
+      "PlayStation 5"
+    ]
+  },
+  {
+    "slug": "xbox-controller",
+    "title": "Xbox Controller (Duke)",
+    "brand": "Microsoft",
+    "category": "controllers",
+    "series": "Xbox",
+    "year": 2001,
+    "shape": "duke",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "Xbox",
+      "Подключение": "Кабель Xbox",
+      "Питание": "От консоли",
+      "Стики": "Асимметричные"
+    },
+    "fact": "На лицевой панели есть дополнительные чёрная и белая кнопки.",
+    "sources": [
+      "https://www.ifixit.com/Device/Xbox_Controller"
+    ],
+    "platform": "Xbox",
+    "features": [
+      "Кабель Xbox",
+      "От консоли"
+    ],
+    "aliases": [
+      "Xbox"
+    ]
+  },
+  {
+    "slug": "xbox-360",
+    "title": "Xbox 360 Wireless Controller",
+    "brand": "Microsoft",
+    "category": "controllers",
+    "series": "Xbox 360",
+    "year": 2005,
+    "shape": "x360",
+    "profile": "pad",
+    "color": "#d9dce3",
+    "specs": {
+      "Совместимость": "Xbox 360",
+      "Подключение": "Радиоканал Xbox 360",
+      "Питание": "Съёмный блок AA",
+      "Стики": "Асимметричные"
+    },
+    "fact": "Для беспроводного подключения к ПК используется отдельный совместимый приёмник.",
+    "sources": [
+      "https://www.ifixit.com/Device/Xbox_360_Wireless_Controller"
+    ],
+    "platform": "Xbox 360",
+    "features": [
+      "Радиоканал Xbox 360",
+      "Съёмный блок AA"
+    ],
+    "aliases": [
+      "Xbox 360"
+    ]
+  },
+  {
+    "slug": "xbox-one",
+    "title": "Xbox One Controller (1537)",
+    "brand": "Microsoft",
+    "category": "controllers",
+    "series": "Xbox One",
+    "year": 2013,
+    "shape": "xone",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "Xbox One",
+      "Подключение": "Xbox Wireless / Micro-USB",
+      "Питание": "2 × AA",
+      "Стики": "Асимметричные"
+    },
+    "fact": "У исходной ревизии 1537 нет Bluetooth.",
+    "sources": [
+      "https://www.ifixit.com/Device/Xbox_One_Wireless_Controller_Model_1537"
+    ],
+    "platform": "Xbox One",
+    "features": [
+      "Xbox Wireless / Micro-USB",
+      "2 × AA"
+    ],
+    "aliases": [
+      "Xbox One"
+    ]
+  },
+  {
+    "slug": "xbox-series",
+    "title": "Xbox Wireless Controller (Series)",
+    "brand": "Microsoft",
+    "category": "controllers",
+    "series": "Xbox Series X|S",
+    "year": 2020,
+    "shape": "series",
+    "profile": "pad",
+    "color": "#525a6e",
+    "specs": {
+      "Совместимость": "Xbox Series X|S",
+      "Подключение": "Xbox Wireless / Bluetooth / USB-C",
+      "Питание": "2 × AA",
+      "Стики": "Асимметричные"
+    },
+    "fact": "Кнопка Share расположена по центру лицевой панели.",
+    "sources": [
+      "https://www.xbox.com/en-GB/accessories/controllers/xbox-wireless-controller-usb-c/"
+    ],
+    "platform": "Xbox Series X|S",
+    "features": [
+      "Xbox Wireless / Bluetooth / USB-C",
+      "2 × AA"
+    ],
+    "aliases": [
+      "Xbox Series X|S"
+    ]
+  },
+  {
+    "slug": "player-ii-stratocaster",
+    "title": "Player II Stratocaster",
+    "brand": "Fender",
+    "category": "guitars",
+    "series": "Player II",
+    "year": 2024,
+    "shape": "strat",
+    "profile": "guitar",
+    "color": "#76a997",
+    "specs": {
+      "Форма": "Stratocaster",
+      "Корпус": "Ольха (показанная спецификация)",
+      "Звукосниматели": "SSS",
+      "Бридж": "Двухопорное тремоло",
+      "Мензура": "25,5″",
+      "Переключатель": "5 позиций"
+    },
+    "fact": "У пятипозиционного переключателя две позиции подключают соседние звукосниматели вместе.",
+    "sources": [
+      "https://nl.fender.com/products/player-ii-stratocaster"
+    ],
+    "features": [
+      "SSS",
+      "Двухопорное тремоло"
+    ],
+    "colors": [
+      {
+        "name": "Исходная отделка",
+        "hex": "#76a997"
+      },
+      {
+        "name": "Чёрный графит",
+        "hex": "#403f4c"
+      },
+      {
+        "name": "Кремовый",
+        "hex": "#e0cba3"
+      },
+      {
+        "name": "Вишнёвый",
+        "hex": "#9e4452"
+      }
+    ]
+  },
+  {
+    "slug": "player-ii-telecaster",
+    "title": "Player II Telecaster",
+    "brand": "Fender",
+    "category": "guitars",
+    "series": "Player II",
+    "year": 2024,
+    "shape": "tele",
+    "profile": "guitar",
+    "color": "#af8461",
+    "specs": {
+      "Форма": "Telecaster",
+      "Корпус": "Камерное махагони (версия Mocha)",
+      "Звукосниматели": "SS",
+      "Бридж": "Фиксированный, шесть сёдел",
+      "Мензура": "25,5″",
+      "Переключатель": "3 позиции"
+    },
+    "fact": "Струны проходят через корпус. Средняя позиция объединяет оба звукоснимателя.",
+    "sources": [
+      "https://www.fender.com/products/player-ii-telecaster"
+    ],
+    "features": [
+      "SS",
+      "Фиксированный, шесть сёдел"
+    ],
+    "colors": [
+      {
+        "name": "Исходная отделка",
+        "hex": "#af8461"
+      },
+      {
+        "name": "Чёрный графит",
+        "hex": "#403f4c"
+      },
+      {
+        "name": "Кремовый",
+        "hex": "#e0cba3"
+      },
+      {
+        "name": "Вишнёвый",
+        "hex": "#9e4452"
+      }
+    ]
+  },
+  {
+    "slug": "les-paul-standard-50s",
+    "title": "Les Paul Standard 50s",
+    "brand": "Gibson",
+    "category": "guitars",
+    "series": "Les Paul Standard",
+    "year": null,
+    "shape": "lespaul",
+    "profile": "guitar",
+    "color": "#b27340",
+    "specs": {
+      "Форма": "Les Paul",
+      "Корпус": "Махагони с кленовым топом",
+      "Звукосниматели": "HH",
+      "Бридж": "ABR-1 Tune-O-Matic / Stop Bar",
+      "Мензура": "24,75″",
+      "Переключатель": "3 позиции"
+    },
+    "fact": "У каждого хамбакера свои регуляторы громкости и тембра. Гриф вклеен в корпус.",
+    "sources": [
+      "https://www.gibson.com/products/gibson-les-paul-standard-50s-figured-top-tobacco-burst"
+    ],
+    "features": [
+      "HH",
+      "ABR-1 Tune-O-Matic / Stop Bar"
+    ],
+    "colors": [
+      {
+        "name": "Исходная отделка",
+        "hex": "#b27340"
+      },
+      {
+        "name": "Чёрный графит",
+        "hex": "#403f4c"
+      },
+      {
+        "name": "Кремовый",
+        "hex": "#e0cba3"
+      },
+      {
+        "name": "Вишнёвый",
+        "hex": "#9e4452"
+      }
+    ]
+  },
+  {
+    "slug": "keychron-v1",
+    "title": "Keychron V1",
+    "brand": "Keychron",
+    "category": "keyboards",
+    "series": "Keychron V1",
+    "year": null,
+    "shape": "v1",
+    "profile": "keyboard",
+    "color": "#616a80",
+    "specs": {
+      "Форм-фактор": "75%",
+      "Раскладка модели": "ANSI",
+      "Крепление": "Tray mount",
+      "Корпус": "ABS-пластик",
+      "Подключение": "USB-C",
+      "Сокеты": "Hot-swap MX",
+      "Кейкапы": "Double-shot PBT",
+      "Стабилизаторы": "Винтовые, на PCB"
+    },
+    "fact": "Плата крепится к стойкам корпуса.",
+    "sources": [
+      "https://www.keychron.com/pages/difference-between-v1-and-q1"
+    ],
+    "features": [
+      "Hot-swap",
+      "75%",
+      "Механическая"
+    ],
+    "aliases": [
+      "клавиатура механическая"
+    ]
+  },
+  {
+    "slug": "keychron-q1",
+    "title": "Keychron Q1",
+    "brand": "Keychron",
+    "category": "keyboards",
+    "series": "Keychron Q1",
+    "year": null,
+    "shape": "q1",
+    "profile": "keyboard",
+    "color": "#506783",
+    "specs": {
+      "Форм-фактор": "75%",
+      "Раскладка модели": "ANSI",
+      "Крепление": "Double gasket mount",
+      "Корпус": "Алюминий",
+      "Подключение": "USB-C",
+      "Сокеты": "Hot-swap MX",
+      "Кейкапы": "Double-shot PBT",
+      "Стабилизаторы": "Винтовые, на PCB"
+    },
+    "fact": "Эластичные прокладки развязывают сборку plate/PCB и корпус.",
+    "sources": [
+      "https://www.keychron.com/pages/difference-between-v1-and-q1"
+    ],
+    "features": [
+      "Hot-swap",
+      "75%",
+      "Механическая"
+    ],
+    "aliases": [
+      "клавиатура механическая"
+    ]
+  },
+  {
+    "slug": "cherry-mx2a-red",
+    "title": "CHERRY MX2A Red",
+    "brand": "CHERRY",
+    "category": "keyboards",
+    "series": "MX2A",
+    "year": null,
+    "shape": "red",
+    "profile": "switch",
+    "color": "#d36d70",
+    "specs": {
+      "Тип свитча": "Linear",
+      "Усилие срабатывания": "45 cN",
+      "Предход": "2,0 мм",
+      "Полный ход": "4,0 мм",
+      "Совместимость": "Механические MX-совместимые платы и кейкапы"
+    },
+    "fact": "Ровный ход без выраженного перепада усилия.",
+    "sources": [
+      "https://www.cherry.de/en-us/product/mx2a-red"
+    ],
+    "features": [
+      "Linear",
+      "MX"
+    ],
+    "aliases": [
+      "свитч",
+      "переключатель",
+      "Red"
+    ]
+  },
+  {
+    "slug": "cherry-mx2a-brown",
+    "title": "CHERRY MX2A Brown",
+    "brand": "CHERRY",
+    "category": "keyboards",
+    "series": "MX2A",
+    "year": null,
+    "shape": "brown",
+    "profile": "switch",
+    "color": "#ac855f",
+    "specs": {
+      "Тип свитча": "Tactile",
+      "Усилие срабатывания": "45 cN",
+      "Предход": "2,0 мм",
+      "Полный ход": "4,0 мм",
+      "Совместимость": "Механические MX-совместимые платы и кейкапы"
+    },
+    "fact": "Перед замыканием контакта чувствуется тактильный порог.",
+    "sources": [
+      "https://www.cherry.de/en-us/product/mx2a-brown"
+    ],
+    "features": [
+      "Tactile",
+      "MX"
+    ],
+    "aliases": [
+      "свитч",
+      "переключатель",
+      "Brown"
+    ]
+  },
+  {
+    "slug": "cherry-mx2a-blue",
+    "title": "CHERRY MX2A Blue",
+    "brand": "CHERRY",
+    "category": "keyboards",
+    "series": "MX2A",
+    "year": null,
+    "shape": "blue",
+    "profile": "switch",
+    "color": "#5d86c6",
+    "specs": {
+      "Тип свитча": "Clicky",
+      "Усилие срабатывания": "50 cN",
+      "Предход": "2,2 мм",
+      "Полный ход": "4,0 мм",
+      "Совместимость": "Механические MX-совместимые платы и кейкапы"
+    },
+    "fact": "Щелчок механизма сопровождает тактильный отклик.",
+    "sources": [
+      "https://www.cherry.de/en-us/product/mx2a-blue"
+    ],
+    "features": [
+      "Clicky",
+      "MX"
+    ],
+    "aliases": [
+      "свитч",
+      "переключатель",
+      "Blue"
+    ]
+  },
+  {
+    "slug": "desktop-am4",
+    "title": "Сборка ПК на AM4",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "AM4",
+    "year": null,
+    "shape": "tower",
+    "profile": "tower",
+    "color": "#636d82",
+    "specs": {
+      "Плата": "MSI B450 TOMAHAWK MAX",
+      "Процессор": "AMD Ryzen 7 2700",
+      "Память": "DDR4, два модуля",
+      "Видеокарта": "Дискретная PCIe",
+      "Хранилище": "M.2 NVMe",
+      "Форм-фактор": "ATX"
+    },
+    "fact": "У Ryzen 7 2700 нет встроенной графики. В этой сборке монитор получает сигнал с видеокарты.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "AM4",
+      "DDR4",
+      "ATX"
+    ],
+    "platform": "AM4"
+  },
+  {
+    "slug": "pc-case",
+    "title": "Корпус ATX",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "case",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "Стойки ATX",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Стойки держат плату на расстоянии от металлического поддона.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "Стойки ATX"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-board",
+    "title": "MSI B450 TOMAHAWK MAX",
+    "brand": "MSI",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "board",
+    "profile": "module",
+    "color": "#4a7b68",
+    "specs": {
+      "Интерфейс": "ATX / AM4",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Разъёмы DIMMA2 и DIMMB2 предназначены для рекомендуемой пары модулей памяти.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "ATX / AM4"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-cpu",
+    "title": "AMD Ryzen 7 2700",
+    "brand": "AMD",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "cpu",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "AM4",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Метка на углу процессора задаёт ориентацию при установке в сокет.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "AM4"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-ram",
+    "title": "Модуль DDR4 DIMM",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "ram",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "DDR4 DIMM",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Выемка в ряду контактов определяет ориентацию модуля.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "DDR4 DIMM"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-gpu",
+    "title": "Дискретная видеокарта PCIe",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "gpu",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "PCIe x16",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Карта занимает основной длинный слот. Монитор подключается к видеовыходу карты.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "PCIe x16"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-psu",
+    "title": "Блок питания ATX",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "psu",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "ATX 24-pin / EPS",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Силовой блок питает плату и периферию отдельными кабелями.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "ATX 24-pin / EPS"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-ssd",
+    "title": "Накопитель M.2 NVMe",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "ssd",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "M.2 Key M",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Плата SSD фиксируется стойкой и винтом на подходящей длине.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "M.2 Key M"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-hdd",
+    "title": "Жёсткий диск SATA",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "hdd",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "SATA Data + SATA Power",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Кабель данных идёт к плате, более широкий кабель питания — к блоку питания.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "SATA Data + SATA Power"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-cooler",
+    "title": "Процессорный кулер",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "cooler",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "AM4 / CPU_FAN1",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Вентилятор подключается к CPU_FAN1, радиатор прижимается совместимым креплением.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "AM4 / CPU_FAN1"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-fan",
+    "title": "Корпусный вентилятор",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "fan",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "SYS_FAN",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Направление воздушного потока можно определить по стрелке на рамке.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "SYS_FAN"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-cable",
+    "title": "Кабель питания EPS12V",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "cable",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "CPU_PWR1",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Разъём питания CPU и кабель PCIe для видеокарты имеют разную разводку.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "CPU_PWR1"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-monitor",
+    "title": "Монитор",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "monitor",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "HDMI / DisplayPort",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "Вход монитора должен соответствовать видеовыходу и выбранному источнику.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "HDMI / DisplayPort"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-mouse",
+    "title": "Проводная мышь",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "mouse",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "USB-A",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "По USB мышь передаёт перемещение и состояния кнопок.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "USB-A"
+    ],
+    "platform": "ПК"
+  },
+  {
+    "slug": "pc-pc-keyboard",
+    "title": "Проводная клавиатура",
+    "brand": "Hardware Lab",
+    "category": "pc",
+    "series": "Модули ПК",
+    "year": null,
+    "shape": "pc-keyboard",
+    "profile": "module",
+    "color": "#77889d",
+    "specs": {
+      "Интерфейс": "USB-A",
+      "Раздел": "Подключение ПК"
+    },
+    "fact": "USB передаёт питание и данные периферийного устройства.",
+    "sources": [
+      "https://download-2.msi.com/archive/mnu_exe/mb/B450TOMAHAWKMAX.pdf",
+      "https://www.msi.com/Motherboard/B450-TOMAHAWK-MAX/Specification"
+    ],
+    "features": [
+      "USB-A"
+    ],
+    "platform": "ПК"
+  }
+]

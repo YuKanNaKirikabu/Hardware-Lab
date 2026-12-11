@@ -1,0 +1,166 @@
+import json
+import os
+import struct
+import tempfile
+import unittest
+from collections import Counter
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from hardwarelab.catalog import ROOT, seed_devices
+from hardwarelab.models import Device
+
+
+class HardwareLabTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        scratch = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(scratch.cleanup)
+        environment = patch.dict(os.environ, {
+            "HARDWARE_LAB_DATA": scratch.name, "HARDWARE_LAB_MONGO_URI": "",
+            "HARDWARE_LAB_S3_BUCKET": "", "HARDWARE_LAB_HTTPS": "0",
+        })
+        environment.start()
+        cls.addClassCleanup(environment.stop)
+        from hardwarelab import server
+        from hardwarelab.store import Store
+
+        cls.server = server
+        database = patch.object(server, "db", Store())
+        database.start()
+        cls.addClassCleanup(database.stop)
+        cls.devices = seed_devices()
+
+    def test_assets_and_named_model_nodes(self):
+        for d in self.devices:
+            with self.subTest(device=d["slug"]):
+                Device.model_validate(d)
+                data = (ROOT / "static" / d["model"].lstrip("/")).read_bytes()
+                magic, version, size, length, chunk = struct.unpack_from("<4sIII4s", data)
+                self.assertEqual((magic, version, size, chunk), (b"glTF", 2, len(data), b"JSON"))
+                gltf = json.loads(data[20:20 + length])
+                names = {node.get("name") for node in gltf["nodes"]}
+                self.assertFalse({p["node"] for p in d["parts"]} - names)
+                self.assertTrue(gltf["meshes"] and gltf["textures"])
+                for mesh in gltf["meshes"]:
+                    for primitive in mesh["primitives"]:
+                        self.assertTrue({"POSITION", "NORMAL", "TEXCOORD_0"} <= primitive["attributes"].keys())
+                for animation in gltf.get("animations", []):
+                    self.assertTrue(animation["channels"])
+                    for channel in animation["channels"]:
+                        self.assertLess(channel["target"]["node"], len(gltf["nodes"]))
+                self.assertTrue(d["gallery"])
+                paths = [d["cover"]] + [v["url"] for v in d["gallery"]]
+                paths.extend(v["preview"] for v in d["colors"] if v.get("preview"))
+                for path in paths:
+                    self.assertEqual((ROOT / "static" / path[1:]).read_bytes()[8:12], b"WEBP")
+                for sample in d["audio"]:
+                    self.assertEqual((ROOT / "static" / sample["url"][1:]).read_bytes()[8:12], b"WAVE")
+
+    def test_catalog_and_all_quizzes(self):
+        with TestClient(self.server.app) as c:
+            self.assertEqual(c.get("/").status_code, 200)
+            self.assertEqual(c.get("/api/health").json()["status"], "ok")
+            rows = c.get("/api/catalog").json()
+            self.assertEqual(Counter(r["category"] for r in rows),
+                             dict(nintendo=19, controllers=10, guitars=3, keyboards=5, pc=15))
+            self.assertEqual(len(c.get("/api/catalog", params={"switch_type": "Linear"}).json()), 1)
+            lite = c.get("/api/catalog", params={"q": "свитч лайт"}).json()
+            self.assertIn("nintendo-switch-lite", [r["slug"] for r in lite])
+            self.assertTrue(c.get("/api/catalog", params={"q": "мембраны"}).json())
+            self.assertEqual(c.get("/api/catalog", params={"q": "no such device 000"}).json(), [])
+            formats = set()
+            for d in self.devices:
+                path = "/api/devices/" + d["slug"]
+                with self.subTest(device=d["slug"]):
+                    public = c.get(path).json()
+                    self.assertTrue(all("answer" not in q for q in public["quiz"]))
+                    formats.update(q["kind"] for q in public["quiz"])
+                    answers = {q["id"]: q["answer"] for q in d["quiz"]}
+                    result = c.post(path + "/quiz", json={"answers": answers}).json()
+                    self.assertEqual((result["score"], result["total"]), (len(d["quiz"]), len(d["quiz"])))
+            self.assertEqual(len(formats), 7)
+
+    def test_account_progress_and_isolation(self):
+        account = {"username": "student-one", "password": "testing-only-123"}
+        with TestClient(self.server.app) as c:
+            self.assertEqual(c.post("/api/register", json=account).status_code, 201)
+            self.assertEqual(c.post("/api/register", json=account).status_code, 409)
+            self.assertEqual(c.get("/api/admin/content").status_code, 403)
+            c.put("/api/favorites/desktop-am4", json={"enabled": True})
+            c.put("/api/history/desktop-am4")
+            c.put("/api/progress/desktop-am4", json={"direction": "assembly", "completed": 3})
+            c.put("/api/comparisons", json={"first": "dualsense", "second": "dualsense-edge"})
+            d = next(d for d in self.devices if d["slug"] == "desktop-am4")
+            fault = d["faults"][0]
+            payload = {"index": 0, "part": fault["part"], "action": fault["action"]}
+            self.assertTrue(c.post("/api/devices/desktop-am4/repair", json=payload).json()["complete"])
+            c.post("/api/logout")
+            self.assertEqual(c.get("/api/profile").status_code, 401)
+            self.assertEqual(c.post("/api/login", json=account).status_code, 200)
+            profile = c.get("/api/profile").json()
+            self.assertEqual(profile["progress"][0]["completed"], 3)
+            self.assertEqual([x["slug"] for x in profile["favorites"]], ["desktop-am4"])
+            for key in ["attempts", "comparisons", "history"]:
+                self.assertEqual(len(profile[key]), 1)
+            invalid = c.put("/api/progress/desktop-am4", json={"direction": "assembly", "completed": 999})
+            self.assertEqual(invalid.status_code, 422)
+        with TestClient(self.server.app) as other:
+            other.post("/api/register", json={"username": "student-two", "password": "testing-only-456"})
+            self.assertFalse(any(other.get("/api/profile").json().values()))
+
+    def test_two_stage_repair(self):
+        with TestClient(self.server.app) as c:
+            c.post("/api/register", json={"username": "repair-student", "password": "testing-only-789"})
+            count = 0
+            for d in self.devices:
+                for index, fault in enumerate(d["faults"]):
+                    if not fault.get("followup"):
+                        continue
+                    path = "/api/devices/" + d["slug"]
+                    self.assertNotIn("followup", c.get(path).json()["faults"][index])
+                    step = {"index": index, "part": fault["part"], "action": fault["action"]}
+                    first = c.post(path + "/repair", json=step).json()
+                    self.assertTrue(first["correct"])
+                    self.assertFalse(first["complete"])
+                    wrong = next(choice for choice in first["choices"] if choice != fault["followup"])
+                    retry = c.post(path + "/repair", json={**step, "followup": wrong}).json()
+                    self.assertFalse(retry["complete"])
+                    self.assertEqual(len(c.get("/api/profile").json()["attempts"]), count)
+                    final = c.post(path + "/repair", json={**step, "followup": fault["followup"]}).json()
+                    self.assertTrue(final["correct"] and final["complete"])
+                    count += 1
+                    self.assertEqual(len(c.get("/api/profile").json()["attempts"]), count)
+            self.assertEqual(count, 3)
+
+    def test_editor_upload_and_revision(self):
+        server = self.server
+        server.setup_admin("test-editor", "only-for-tests")
+        with TestClient(server.app) as editor:
+            account = {"username": "test-editor", "password": "only-for-tests"}
+            self.assertEqual(editor.post("/api/login", json=account).status_code, 200)
+            source = editor.get("/api/admin/devices/dualsense").json()
+            data = (ROOT / "static" / source["cover"][1:]).read_bytes()
+            r = editor.post("/api/admin/media", params={"name": "cover.webp"}, content=data)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(editor.get(r.json()["url"]).content, data)
+            source.update(slug="test-controller", title="Test controller", revision=0,
+                          published=False, cover=r.json()["url"])
+            path = "/api/admin/devices/test-controller"
+            public = "/api/devices/test-controller"
+            result = editor.put(path, json=source)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(editor.get(public).status_code, 404)
+            first = result.json()
+            changed = editor.put(path, json={**first, "published": True})
+            self.assertEqual(changed.status_code, 200, changed.text)
+            self.assertEqual(editor.get(public).json()["gallery"], source["gallery"])
+            self.assertEqual(editor.put(path, json=first).status_code, 409)
+            editor.put(path, json={**changed.json(), "published": False})
+        with TestClient(server.app) as restarted:
+            self.assertEqual(restarted.get(public).status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
