@@ -100,11 +100,11 @@ export async function makeViewer(host,d,onPick,onStatus){
  const precision=d.model.endsWith("-hdh.glb");
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(precision?26:36,1,.014,200),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.15;controls.maxDistance=60;controls.minDistance=.5;
- scene.add(new THREE.HemisphereLight(0xfffaf7,0xb7c5dd,.78));
- const light=new THREE.DirectionalLight(0xfff5eb,2.22);light.position.set(-6,9,10);scene.add(light);
- const rim=new THREE.DirectionalLight(0xe4f0ff,2.37);rim.position.set(7,8,-11);scene.add(rim);
+ scene.add(new THREE.HemisphereLight(0xfffaf7,0xb7c5dd,precision?.52:.78));
+ const light=new THREE.DirectionalLight(0xfff5eb,precision?1.88:2.22);light.position.set(-6,9,10);scene.add(light);
+ const rim=new THREE.DirectionalLight(0xe4f0ff,precision?2.08:2.37);rim.position.set(7,8,-11);scene.add(rim);
  const disposeStudio=studioLight(renderer,scene,light,rim);
- if(renderer.isWebGLRenderer){light.castShadow=true;rim.castShadow=true}
+ if(renderer.isWebGLRenderer){light.castShadow=true;rim.castShadow=true;if(precision)renderer.toneMappingExposure=.97}
  const edgeLight=new THREE.DirectionalLight(0xfff8ef,1.15);
  edgeLight.position.set(-10,-2,-4);scene.add(edgeLight);
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];
@@ -183,6 +183,14 @@ export async function makeViewer(host,d,onPick,onStatus){
  const observer=new ResizeObserver(resize);observer.observe(host);resize();
  function setView(view="iso",instant=false){
   preset=view;
+  if(view==="pcb"&&nodes.has("board")){
+   const box=new THREE.Box3().setFromObject(nodes.get("board"));
+   const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+   const distance=Math.max(size.x/camera.aspect,size.y)*.535/Math.tan(camera.fov*Math.PI/360)+size.z/2;
+   camGoal=targetGoal=null;controls.target.copy(center);
+   camera.position.copy(center);camera.position.z-=distance;camera.lookAt(center);controls.update();
+   wake();return;
+  }
   const dir=new THREE.Vector3(...(cameraViews[view]||cameraViews.iso)).normalize();
   // Look across the separated layers instead of through the front layer.
   if(precision&&view==="iso")autoDirection(mode,amount,dir);

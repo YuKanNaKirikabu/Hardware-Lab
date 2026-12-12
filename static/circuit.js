@@ -88,8 +88,8 @@ export async function mountCircuit(root,d,params){
   });
   const inner=["chassis","pads","leftEncoder","rightEncoder","lcdFlex","flex","harness"].includes(id);
   const mode=!lite?"exploded":isBoard(id)?"board":inner?"exploded":id==="shield"?"outside":d.parts.find(p=>p.id===id)?.internal?"inside":"outside";
-  view?.state({mode,chosen,amount:mode==="exploded"?.72:0,hidden:id==="shield"?["shell"]:[]});
-  view?.setView(["shell","shield"].includes(id)?"back":"iso",true);
+  view?.state({mode,chosen,amount:mode==="exploded"?.72:0,hidden:map?["daughter"]:id==="shield"?["shell"]:[]});
+  view?.setView(map?"pcb":["shell","shield"].includes(id)?"back":"iso",true);
  }
  el("#net-node").onchange=e=>focus(e.target.value);
  el("#net-plan").onclick=()=>focus(chosen,false);

@@ -68,6 +68,8 @@ class HardwareLabTests(unittest.TestCase):
         nodes = {n["name"]: n for n in scene["nodes"] if "extras" in n}
         self.assertEqual(set(nodes), {n["id"] for n in lite["parts"]})
         self.assertEqual(len(nodes), 42)
+        linked = {link[k] for link in lite["connections"] for k in ("a", "b")}
+        self.assertEqual(set(nodes), linked)
         self.assertGreaterEqual(len(scene["textures"]), 10)
         self.assertGreaterEqual(len(scene["materials"]), 30)
         self.assertGreaterEqual(len(lite["steps"]), 16)

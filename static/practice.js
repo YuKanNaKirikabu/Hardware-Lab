@@ -73,7 +73,7 @@ export function sessionFor(plan,saved={}){
   get completed(){return current()<0?plan.groups.length:current()},
   get mistakes(){return mistakes},
   get elapsed(){return elapsed},
-  tick(delta){if(done.size&&next().length)elapsed+=delta},
+  tick(delta){if(next().length)elapsed+=delta},
   rotate(id){if(byId.has(id)&&!attached(id))turns.set(id,((turns.get(id)||0)+1)%4)},
   undo(){const id=history.pop();if(id){done.delete(id);loose.delete(id);turns.delete(id)}return id},
   snapshot(){return {history,loose:Object.fromEntries(loose),turns:Object.fromEntries(turns),mistakes,elapsed}}

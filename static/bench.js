@@ -18,8 +18,28 @@ export async function mountBench(root,d,params,onProgress){
  const direction=assembly?"assembly":"disassembly",plan=planFor(d,assembly);
  const storage=["hw.table.2",ctx.user?.key||ctx.user?.name||ctx.user?.username||"guest",d.slug,d.revision,d.seed_version,direction,guided].join("/");
  let saved,storageError=false;
- try{saved=JSON.parse(localStorage.getItem(storage))}catch{storageError=true}
- let state=sessionFor(plan,saved);
+ try{
+  saved=JSON.parse(localStorage.getItem(storage));
+  // The graph was expanded in v6. The layout and practice stages did not change.
+  if(!saved&&d.seed_version===6){
+   for(const v of [5,4]){
+    saved=JSON.parse(localStorage.getItem(storage.replace("/6/"+direction+"/","/"+v+"/"+direction+"/")));
+    if(saved)break;
+   }
+  }
+ }catch{storageError=true}
+ function fresh(data){
+  const practice=sessionFor(plan,data);
+  if(assembly&&!guided&&!data){
+   // Only asymmetric modules start turned. Avoid invisible orientation
+   // constraints on round caps or unmarked symmetrical pads.
+   for(const id of ["heatpipe","board","slot","power","daughter","lcdFlex"]){
+    for(let i=1+Math.floor(Math.random()*3);i>0;i--)practice.rotate(id);
+   }
+  }
+  return practice;
+ }
+ let state=fresh(saved),started=state.done.size>0||state.elapsed>0;
  const url=modesLink(d.slug,"steps")+"?direction=";
  const link=(dir,title)=>'<a class="btn '+(direction===dir?"primary":"")+'" href="'+url+dir+(guided?"":"&guide=off")+'">'+title+'</a>';
  root.innerHTML='<section class="workbench"><div class="work-tools"><div class="work-nav">'+link("assembly","Сборка")+link("disassembly","Разборка")+
@@ -52,6 +72,7 @@ export async function mountBench(root,d,params,onProgress){
   const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.34}));
   floor.receiveShadow=true;floor.position.z=-.49;scene.add(floor);
  }
+ if(renderer.isWebGLRenderer)renderer.toneMappingExposure=.96;
  const cleanFinish=finishSurfaces(asset.scene,renderer);
  const parts=new Map(d.parts.map(p=>[p.id,asset.scene.getObjectByName(p.node)]));
  const entries=new Map(),ray=new T.Raycaster(),ndc=new T.Vector2();
@@ -86,7 +107,8 @@ export async function mountBench(root,d,params,onProgress){
   const {pivot,home,size,id,slot}=item,s=layout.slots[item.i],xy=state.loose.get(id);
   const picked=drag?.item===item&&drag.moved,loose=detached(item);
   const inTray=loose&&!xy&&!picked;
-  const factor=inTray?Math.min(3.2,(s.w-.23)/size.x,(s.h-.56)/size.y):1;
+  const quarter=(state.turns.get(id)||0)%2;
+  const factor=inTray?Math.min(3.2,(s.w-.23)/(quarter?size.y:size.x),(s.h-.56)/(quarter?size.x:size.y)):1;
   pivot.scale.setScalar(factor);
   const face=inTray&&["leftStick","rightStick","dpad","buttons","keyB","keyX","keyY","menu","screen","touch"].includes(id);
   pivot.rotation.set(inTray?.19:0,inTray?(face?Math.PI-.13:-.13):0,(state.turns.get(id)||0)*Math.PI/2,"ZXY");
@@ -142,7 +164,7 @@ export async function mountBench(root,d,params,onProgress){
  }
  function tick(){
   const now=performance.now();
-  if(!document.hidden)state.tick(Math.min(2,(now-last)/1000));
+  if(started&&!document.hidden)state.tick(Math.min(2,(now-last)/1000));
   last=now;$b("time").textContent=clock(state.elapsed);
  }
  function info(message=""){
@@ -153,7 +175,7 @@ export async function mountBench(root,d,params,onProgress){
   $b("#objective").textContent=finished?(assembly?"Консоль собрана":"Разборка завершена"):
     guided?next[0].action+(next.length>1?" · осталось "+next.length:""):(assembly?"Соберите консоль по памяти":"Разберите консоль по памяти");
   feedback.textContent=finished?"Время "+clock(state.elapsed)+" · ошибок "+state.mistakes+". "+(guided?"Попробуйте пройти без подсказок.":"Тренировка завершена."):
-   message||(guided?(assembly?"Установите «"+hint().name+"» в пунктирный контур.":"Переместите «"+hint().name+"» в свободную ячейку."):"Выберите деталь и перетащите её на место.");
+   message||(guided?(assembly?"Установите «"+hint().name+"» в пунктирный контур.":"Переместите «"+hint().name+"» в свободную ячейку."):(assembly?"Некоторые модули повёрнуты. Клавиша R меняет ориентацию.":"Переместите детали с корпуса на коврик."));
   feedback.classList.toggle("incorrect",Object.values(messages).slice(0,3).includes(message));
   $b("#piece-name").textContent=selected?selected.name+(selected.members.length>1?" · в модуле "+selected.members.length+" узлов":"")+
    (state.turns.get(selected.id)?" · "+state.turns.get(selected.id)*90+"°":""):storageError?"Локальное сохранение недоступно":"Вид сзади · "+d.parts.length+" узла · "+entries.size+" модулей";
@@ -219,6 +241,7 @@ export async function mountBench(root,d,params,onProgress){
  canvas.addEventListener("pointerdown",e=>{
   if(e.button!==0||drag)return;
   const [x,y]=point(e),item=findAt(x,y);
+  if(item&&!started){started=true;last=performance.now()}
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,startX:panX,startY:panY,moved:false};
   if(item)select(item);
@@ -263,7 +286,7 @@ export async function mountBench(root,d,params,onProgress){
    resetTimeout=setTimeout(()=>btn.textContent="Заново",3700);return;
   }
   confirmUntil=0;btn.textContent="Заново";drag=null;
-  state=sessionFor(plan);save(true);tick();magnify(0);select(null);
+  state=fresh();started=false;save(true);tick();magnify(0);select(null);
  };
  $b("#full-table").onclick=e=>{
   const active=bench.classList.toggle("full-table");
