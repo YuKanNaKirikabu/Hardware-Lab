@@ -3,8 +3,18 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#11131b">
 <title>Hardware Lab — лаборатория техники</title>
-<link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/"}}</script>
+<link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css?v=2">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/three.module.min.js",
+    "three/addons/": "/vendor/three/",
+    "/common.js": "/common.js?v=2",
+    "/lab.js": "/lab.js?v=2",
+    "/viewer.js": "/viewer.js?v=2"
+  }
+}
+</script>
 </head><body>
 <a class="skip" href="#main">К содержимому</a>
 <div class="layout"><aside class="sidebar" id="side">
@@ -14,4 +24,4 @@
 <div class="workspace"><header class="topbar"><button id="menu" class="iconbtn menu" aria-label="Меню">☰</button><div id="crumb"></div><div class="top-actions"><button class="quicksearch" id="quick"><span aria-hidden="true">⌕</span> Поиск <kbd>/</kbd></button><button class="account" id="account"></button></div></header>
 <main id="main" tabindex="-1"><p class="empty">Открываем лабораторию…</p></main>
 </div></div><dialog id="dialog"></dialog><div class="toast" role="status" id="toast"></div>
-<script type="module" src="/app.js"></script></body></html>
+<script type="module" src="/app.js?v=2"></script></body></html>

@@ -58,6 +58,18 @@ class HardwareLabTests(unittest.TestCase):
                 for sample in d["audio"]:
                     self.assertEqual((ROOT / "static" / sample["url"][1:]).read_bytes()[8:12], b"WAVE")
 
+    def test_browser_revalidates_local_changes(self):
+        with TestClient(self.server.app) as c:
+            for path in ("/", "/styles.css", "/app.js", "/common.js", "/lab.js", "/viewer.js"):
+                with self.subTest(path=path):
+                    response = c.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("no-cache", response.headers["cache-control"])
+                    cached = c.get(path, headers={"If-None-Match": response.headers["etag"]})
+                    self.assertEqual(cached.status_code, 304)
+                    self.assertIn("no-cache", cached.headers["cache-control"])
+            self.assertEqual(c.get("/api/health").headers["cache-control"], "no-store")
+
     def test_catalog_and_all_quizzes(self):
         with TestClient(self.server.app) as c:
             self.assertEqual(c.get("/").status_code, 200)

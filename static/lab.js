@@ -39,8 +39,17 @@ export function openLab(main,d,requested,params){
  }
  function inspector(){
   const el=$("#inspector");if(!el)return;
+  const scroll=$(".part-list",el)?.scrollTop||0;
+  const previous=$(".part.sel",el)?.dataset.part;
   const part=d.parts.find(p=>p.id===chosen);const inter=interactions();
   el.innerHTML='<div class="section-title compact"><h3>Компоненты</h3><span>'+d.parts.length+'</span></div>'+partsList()+(part?'<div class="detail-note"><strong>'+esc(part.name)+'</strong><p>'+esc(part.description)+'</p><button class="text-btn" id="focuspart">'+icon("focus")+' Приблизить</button></div>':'<p class="hint">Выберите деталь на модели или в списке.</p>')+(inter.length?'<label>Механика<select id="mechanism">'+inter.map(id=>option(id,titleOf(d,id),presentationPart||inter[0])).join("")+'</select></label><button class="btn full" id="animate">'+icon("play")+' Показать движение</button>':'');
+  const list=$(".part-list",el),current=$(".part.sel",el);
+  list.scrollTop=scroll;
+  if(current&&chosen!==previous){
+   const item=current.getBoundingClientRect(),box=list.getBoundingClientRect();
+   if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom;
+   else if(item.top<box.top)list.scrollTop-=box.top-item.top;
+  }
   $$("[data-part]",el).forEach(b=>b.onclick=()=>choose(b.dataset.part));$$("[data-hide]",el).forEach(b=>b.onclick=()=>{const id=b.dataset.hide;hidden.has(id)?hidden.delete(id):hidden.add(id);inspector();sync()});
   if($("#focuspart",el))$("#focuspart",el).onclick=()=>view?.focus(chosen);
   if($("#mechanism",el))$("#mechanism",el).onchange=e=>presentationPart=e.target.value;
@@ -65,13 +74,13 @@ export function openLab(main,d,requested,params){
  function stopAuto(){if(auto){clearInterval(auto);auto=null}const b=$("#auto");if(b)b.setAttribute("aria-pressed","false")}
  function toolbar(){
   const controls=$("#vcontrols");if(!controls)return;
-  controls.innerHTML='<div class="v-toolbar"><select id="vmode" aria-label="Режим модели">'+Object.entries(views).filter(([k])=>k!=="connections"||d.connections.length).map(([k,l])=>option(k,l,mode)).join("")+'</select><select id="angle" aria-label="Ракурс">'+[["iso","Изометрия"],["front","Спереди"],["back","Сзади"],["side","Сбоку"],["top","Сверху"]].map(([k,l])=>option(k,l,"iso")).join("")+'</select><button class="iconbtn" id="minus" aria-label="Отдалить">−</button><button class="iconbtn" id="plus" aria-label="Приблизить">+</button><button class="iconbtn" id="vreset" aria-label="Сбросить вид">'+icon("reset")+'</button></div><div class="spread-row"><label for="spread">Разнос деталей</label><input id="spread" type="range" min="0" max="100" value="0"><button class="iconbtn" id="auto" title="Анимация разборки и сборки" aria-label="Анимация разборки и сборки" aria-pressed="false">'+icon("play")+'</button></div><label id="connrow" hidden>Цепь<select id="connection">'+option("","Все связи","")+d.connections.map((c,i)=>option(String(i),c.kind+" · "+titleOf(d,c.a)+" → "+titleOf(d,c.b),"")).join("")+'</select></label><label id="faultrow" hidden>Неисправность<select id="vfault">'+d.faults.map((f,i)=>option(String(i),f.title,String(faultIndex))).join("")+'</select></label><p class="hint" id="link-note"></p>';
+  controls.innerHTML='<div class="v-toolbar"><select id="vmode" aria-label="Режим модели">'+Object.entries(views).filter(([k])=>k!=="connections"||d.connections.length).map(([k,l])=>option(k,l,mode)).join("")+'</select><select id="angle" aria-label="Ракурс">'+[["iso","Авторакурс"],["front","Спереди"],["back","Сзади"],["side","Сбоку"],["top","Сверху"]].map(([k,l])=>option(k,l,"iso")).join("")+'</select><button class="iconbtn" id="minus" aria-label="Отдалить">−</button><button class="iconbtn" id="plus" aria-label="Приблизить">+</button><button class="iconbtn" id="vreset" aria-label="Сбросить вид">'+icon("reset")+'</button></div><div class="spread-row"><label for="spread">Разнос деталей</label><input id="spread" type="range" min="0" max="100" value="0"><button class="iconbtn" id="auto" title="Анимация разборки и сборки" aria-label="Анимация разборки и сборки" aria-pressed="false">'+icon("play")+'</button></div><label id="connrow" hidden>Цепь<select id="connection">'+option("","Все связи","")+d.connections.map((c,i)=>option(String(i),c.kind+" · "+titleOf(d,c.a)+" → "+titleOf(d,c.b),"")).join("")+'</select></label><label id="faultrow" hidden>Неисправность<select id="vfault">'+d.faults.map((f,i)=>option(String(i),f.title,String(faultIndex))).join("")+'</select></label><p class="hint" id="link-note"></p>';
   $("#vmode").onchange=e=>{stopAuto();mode=e.target.value;amount=({outside:0,inside:.30,exploded:.85,connections:.68,faults:.68})[mode];syncToolbar();sync()};
   $("#angle").onchange=e=>view?.setView(e.target.value);
   $("#minus").onclick=()=>view?.zoom(1.20);$("#plus").onclick=()=>view?.zoom(.83);
-  $("#vreset").onclick=()=>{stopAuto();hidden.clear();chosen="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";view?.setView();syncToolbar();inspector();sync()};
-  $("#spread").oninput=e=>{stopAuto();amount=Number(e.target.value)/100;if(mode==="outside"&&amount)mode="exploded";syncToolbar();sync()};
-  $("#auto").onclick=()=>{if(auto){stopAuto();return}mode="exploded";const started=performance.now();$("#auto").setAttribute("aria-pressed","true");auto=setInterval(()=>{const t=(performance.now()-started)/3200;if(t>=1){stopAuto();amount=0}else amount=(1-Math.cos(t*2*Math.PI))/2;syncToolbar();sync()},30)};
+  $("#vreset").onclick=()=>{stopAuto();hidden.clear();chosen="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";syncToolbar();inspector();sync();view?.setView()};
+  $("#spread").oninput=e=>{stopAuto();amount=Number(e.target.value)/100;if(mode==="outside"&&amount)mode="exploded";else if(mode==="exploded"&&!amount)mode="outside";syncToolbar();sync()};
+  $("#auto").onclick=()=>{if(auto){stopAuto();return}mode="exploded";const started=performance.now();$("#auto").setAttribute("aria-pressed","true");auto=setInterval(()=>{const t=(performance.now()-started)/3200;if(t>=1){stopAuto();amount=0;mode="outside"}else amount=(1-Math.cos(t*2*Math.PI))/2;syncToolbar();sync()},30)};
   $("#connection").onchange=e=>{conn=e.target.value;syncToolbar();sync()};
   $("#vfault").onchange=e=>{faultIndex=Number(e.target.value);if(tab==="faults"){phase=0;faultBox();return}chosen=d.faults[faultIndex].part;syncToolbar();inspector();sync()};
   syncToolbar()
@@ -192,7 +201,7 @@ export function openLab(main,d,requested,params){
  top();if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
  const body=$("#lab-body");
  if(tab==="overview"){
-  body.innerHTML='<div class="overview-grid"><div class="overview-media"><div class="overview-photo tone-'+esc(d.category)+'"><img src="'+esc(currentCover())+'" alt="'+esc(d.title)+'"><a class="btn primary" href="'+goTab("viewer")+'">'+icon("cube")+' Открыть в 3D</a></div></div><section class="panel"><span class="eyebrow">Карточка устройства</span><h2>'+esc(d.title)+'</h2><p>'+esc(d.description)+'</p><dl>'+Object.entries(d.specs).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl></section></div><div id="extras"></div><section class="panel"><h2>Факты и источники</h2><p>'+esc(d.fact)+'</p><p class="source-links">'+sourceLinks+'</p></section><div class="section-title"><h2>Связанные модели</h2></div><div class="cards">'+ctx.cards.filter(v=>v.slug!==d.slug&&v.category===d.category).slice(0,4).map(v=>tile(v)).join("")+'</div>';
+  body.innerHTML='<div class="overview-grid"><div class="overview-media"><div class="overview-photo tone-'+esc(d.category)+'"><img src="'+esc(currentCover())+'" alt="'+esc(d.title)+'"><a class="btn primary" href="'+goTab("viewer")+'">'+icon("cube")+' Открыть в 3D</a></div></div><section class="panel"><span class="eyebrow">Карточка устройства</span><h2>'+esc(d.title)+'</h2><p>'+esc(d.description)+'</p><dl>'+Object.entries(d.specs).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl></section></div><div id="extras"></div><section class="panel">'+(d.fact!==d.description?'<h2>Факты и источники</h2><p>'+esc(d.fact)+'</p>':'<h2>Источники</h2>')+'<p class="source-links">'+sourceLinks+'</p></section><div class="section-title"><h2>Связанные модели</h2></div><div class="cards">'+ctx.cards.filter(v=>v.slug!==d.slug&&v.category===d.category).slice(0,4).map(v=>tile(v)).join("")+'</div>';
   gallery();extras()
  }else if(tab==="care"){
   body.innerHTML='<section class="panel"><h2>Обслуживание</h2><ul>'+d.care.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><h3>Инструменты стенда</h3><p>'+esc([...new Set(d.steps.map(x=>x.tool))].join(" · "))+'</p>'+d.steps.filter(x=>x.warning).map(s=>'<p class="warning">'+esc(s.warning)+'</p>').join("")+'<p class="source-links">'+sourceLinks+'</p></section>';

@@ -97,7 +97,8 @@ export async function makeViewer(host,d,onPick,onStatus){
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];
  const links=new THREE.Group();scene.add(links);
  const aborter=new AbortController();let disposed=false,frame=0,last=0,mode="outside",amount=0,chosen="",hidden=new Set(),removed=new Set(),staged=new Set(),activeConn="",fault="",animPart="",animStart=0,model,radius=2,mixer,clips=[],activeClip=null,camGoal=null,targetGoal=null;
- let ready=false;
+ let ready=false,preset="iso";
+ const corners=[];
  function wake(){if(!frame&&!disposed)frame=requestAnimationFrame(draw)}
  function paint(){
   for(const m of mats){
@@ -144,12 +145,35 @@ export async function makeViewer(host,d,onPick,onStatus){
  }
  controls.addEventListener("change",wake);
  controls.addEventListener("start",()=>{camGoal=null;targetGoal=null});
- function resize(){const w=Math.max(2,host.clientWidth),h=Math.max(2,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();wake()}
+ canvas.addEventListener("wheel",()=>{preset=null},{passive:true});
+ canvas.addEventListener("pointermove",e=>{
+  if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5){preset=null;start=null}
+ });
+ function resize(){const w=Math.max(2,host.clientWidth),h=Math.max(2,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(ready&&preset)setView(preset,true);wake()}
  const observer=new ResizeObserver(resize);observer.observe(host);resize();
  function setView(view="iso",instant=false){
+  preset=view;
   const dir=new THREE.Vector3(...(cameraViews[view]||cameraViews.iso)).normalize();
-  const dist=radius*1.14/(Math.sin(camera.fov*Math.PI/360)*Math.min(1,camera.aspect));
-  const pos=dir.multiplyScalar(dist*(amount>.5?1.2:1));const target=new THREE.Vector3();
+  // Look across the separated layers instead of through the front layer.
+  if(view==="iso"&&nodes.size>2){
+   const side=new THREE.Vector3(2.65,.88,1).normalize();
+   dir.lerp(side,THREE.MathUtils.smoothstep(amount,0,.92)).normalize();
+  }
+  // Fit each part's target bounds to the perspective frustum, including depth.
+  const right=new THREE.Vector3().crossVectors(camera.up,dir).normalize();
+  const up=new THREE.Vector3().crossVectors(dir,right);
+  const height=Math.tan(camera.fov*Math.PI/360)*.83;
+  const width=height*camera.aspect,point=new THREE.Vector3();
+  let dist=Math.max(controls.minDistance,radius*1.7);
+  for(const {corner,offset} of corners){
+   point.copy(corner).addScaledVector(offset,amount);
+   const fit=Math.max(Math.abs(point.dot(right))/width,Math.abs(point.dot(up))/height);
+   dist=Math.max(dist,point.dot(dir)+fit);
+  }
+  controls.maxDistance=Math.max(60,dist*2);
+  camera.far=Math.max(200,controls.maxDistance+radius*5);
+  camera.updateProjectionMatrix();
+  const pos=dir.multiplyScalar(dist);const target=new THREE.Vector3();
   if(instant){controls.target.copy(target);camera.position.copy(pos);camera.lookAt(target);controls.update()}else{camGoal=pos;targetGoal=target}
   wake()
  }
@@ -174,13 +198,25 @@ export async function makeViewer(host,d,onPick,onStatus){
   const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error("Сцена без геометрии");
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);
   const wrapper=new THREE.Group();scene.add(wrapper);wrapper.add(model);wrapper.position.copy(center).multiplyScalar(-1);
+  wrapper.updateMatrixWorld(true);
+  function frameBounds(bounds,offset){
+   if(bounds.isEmpty())return;
+   for(const x of [bounds.min.x,bounds.max.x])
+    for(const y of [bounds.min.y,bounds.max.y])
+     for(const z of [bounds.min.z,bounds.max.z])
+      corners.push({corner:new THREE.Vector3(x,y,z),offset});
+  }
+  frameBounds(new THREE.Box3().setFromObject(model),new THREE.Vector3());
   for(const [i,p] of d.parts.entries()){
    const n=model.getObjectByName(p.node);if(!n)continue;
    nodes.set(p.id,n);home.set(p.id,n.position.clone());n.userData.info=p;n.userData.rot=n.rotation.clone();
-   const c=new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
+   const bounds=new THREE.Box3().setFromObject(n);
+   const c=bounds.getCenter(new THREE.Vector3());
    const direction=new THREE.Vector3(c.x*.65,c.y*.72,(i/(Math.max(1,d.parts.length-1))-.5)*radius*2.7);
    if(direction.length()<.05)direction.set(0,0,1);direction.clampLength(radius*.45,radius*1.55);
    vectors.set(p.id,direction);
+   const scale=new THREE.Matrix3().setFromMatrix4(n.parent.matrixWorld);
+   frameBounds(bounds,direction.clone().applyMatrix3(scale));
   }
   model.traverse(n=>{if(!n.isMesh)return;let a=n;while(a&&!a.userData.info)a=a.parent;
     if(!a)return;const id=a.userData.info.id;n.userData.part=id;
@@ -197,13 +233,15 @@ export async function makeViewer(host,d,onPick,onStatus){
   onStatus(nodes.size===d.parts.length?(canvas.dataset.renderer==="canvas"?"3D · программный рендер":"3D · GLB"):"В модели сопоставлено деталей: "+nodes.size+" / "+d.parts.length);
  }catch(e){clear();throw e}
  function state(s){
+  const before=amount;
   mode=s.mode||"outside";amount=s.amount??0;chosen=s.chosen||"";fault=s.fault||"";hidden=new Set(s.hidden||[]);removed=new Set(s.removed||[]);staged=new Set(s.staged||[]);
+  if(preset&&before!==amount)setView(preset);
   activeConn=s.conn??"";links.visible=mode==="connections";
   for(const line of links.children)line.visible=activeConn===""||Number(activeConn)===line.userData.index;
   paint();wake()
  }
- return {dispose:clear,state,setView,zoom(f){const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
- focus(id){const n=nodes.get(id);if(!n)return;const p=new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());targetGoal=p;camGoal=camera.position.clone().sub(controls.target).normalize().multiplyScalar(radius*1.8).add(p);wake()},
+ return {dispose:clear,state,setView,zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
+ focus(id){const n=nodes.get(id);if(!n)return;preset=null;const p=new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());targetGoal=p;camGoal=camera.position.clone().sub(controls.target).normalize().multiplyScalar(radius*1.8).add(p);wake()},
  color(hex){for(const x of mats)if(x.body)x.mat.color.set(hex);wake()},
  animate(id,clip){const item=clips.find(c=>c.name===(clip||"mechanism-"+id));
    activeClip?.stop();activeClip=null;animPart="";

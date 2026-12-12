@@ -51,7 +51,9 @@ export async function favorite(slug){
  toast(enabled?"Добавлено в избранное":"Удалено из избранного");
 }
 export function tile(d,tab="overview"){
- const c=cat(d.category);return '<article class="card"><a class="thumb tone-'+esc(d.category)+'" href="'+modesLink(d.slug,tab)+'" tabindex="-1" aria-hidden="true"><img loading="lazy" src="'+esc(d.cover)+'" alt=""></a><button type="button" class="heart '+(isFav(d.slug)?"saved":"")+'" data-fav="'+esc(d.slug)+'" aria-label="Избранное — '+esc(d.title)+'" aria-pressed="'+isFav(d.slug)+'" title="В избранное">'+icon("heart")+'</button><div class="card-copy"><small>'+esc(c.name)+'</small><a class="card-title" href="'+modesLink(d.slug,tab)+'">'+esc(d.title)+'</a><div class="card-meta"><span>'+esc(d.brand)+'</span><span>'+esc(d.year||d.specs?.["Тип свитча"]||d.series)+'</span></div></div></article>'
+ const detail=d.year||d.specs?.["Тип свитча"]||d.series;
+ const subtitle=detail!==d.title&&detail!==d.brand?detail:"";
+ const c=cat(d.category);return '<article class="card"><a class="thumb tone-'+esc(d.category)+'" href="'+modesLink(d.slug,tab)+'" tabindex="-1" aria-hidden="true"><img loading="lazy" src="'+esc(d.cover)+'" alt=""></a><button type="button" class="heart '+(isFav(d.slug)?"saved":"")+'" data-fav="'+esc(d.slug)+'" aria-label="Избранное — '+esc(d.title)+'" aria-pressed="'+isFav(d.slug)+'" title="В избранное">'+icon("heart")+'</button><div class="card-copy"><small>'+esc(c.name)+'</small><a class="card-title" href="'+modesLink(d.slug,tab)+'">'+esc(d.title)+'</a><div class="card-meta"><span>'+esc(d.brand)+'</span><span>'+esc(subtitle)+'</span></div></div></article>'
 }
 export function heading(kicker,title,text=""){return '<div class="page-head"><span class="eyebrow">'+esc(kicker)+'</span><h1>'+esc(title)+'</h1>'+(text?'<p>'+esc(text)+'</p>':'')+'</div>'}
 export function empty(message,link="#/catalog",label="Открыть каталог"){return '<div class="empty"><p>'+esc(message)+'</p><a class="btn" href="'+link+'">'+esc(label)+'</a></div>'}

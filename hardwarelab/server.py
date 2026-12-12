@@ -57,9 +57,12 @@ async def same_origin(request,call_next):
     elif request.url.path.startswith(("/media/","/vendor/")):
         result.headers["Cache-Control"]="public, max-age=86400"
     elif request.url.path.startswith("/assets/"):
-        result.headers["Cache-Control"]="public, max-age=3600"
+        result.headers["Cache-Control"]="public, no-cache"
     elif request.url.path.startswith("/api/"):
         result.headers["Cache-Control"]="no-store"
+    else:
+        # Browsers can otherwise keep old JS and CSS for hours based on Last-Modified.
+        result.headers["Cache-Control"]="no-cache"
     return result
 
 
