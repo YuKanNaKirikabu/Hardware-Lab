@@ -1,7 +1,8 @@
 // HDH-001. Original dimensional study of the first Switch Lite hardware revision.
 // Positions are approximate. The solder mask and component markings are illustrative.
 import * as T from "../static/vendor/three/three.module.min.js";
-import {add,mat,part,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
+import {screws,drivePath} from "../static/service-map.js";
+import {parts,add,mat,part,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
 import {preview} from "./studio.mjs";
 
 const mint=mat("PC·ABS / turquoise","#24c2bc",.37,.035,"matte"),
@@ -19,10 +20,20 @@ const mint=mat("PC·ABS / turquoise","#24c2bc",.37,.035,"matte"),
   resin=mat("epoxy","#272b30",.54,.06,"matte"), tealDark=mat("soft feet","#12746e",.53),
   red=mat("wire / positive","#c8443b",.44), blue=mat("wire / data","#4672aa",.47);
 const PI=Math.PI, RAD=PI/180;
-function screw(o,x,y,z,r=1.38){
-  disk(o,graphite,x,y,z+.30,r*1.1,.24,"z",20);
-  turn(o,chrome,x,y,z,[[0,-.32],[r*.79,-.32],[r,-.12],[r,.24],[0,.24]],20);
-  for(const a of [0,PI/2])box(o,black,x,y,z-.34,r*1.16,r*.26,.033,[0,0,a+.31]);
+function fastener(s){
+  const o=parts.get(s.owner);
+  const finish=mat(s.key,s.tool==="y"?"#646c73":"#d6d9d9",.25,.84);
+  const face=new T.Shape();
+  face.absarc(0,0,s.r-.045,0,2*PI,false);
+  const recess=new T.Path(drivePath(s.tool,s.r).map(([x,y])=>new T.Vector2(x,y)));
+  recess.closePath();face.holes.push(recess);
+  const g=new T.ExtrudeGeometry(face,{depth:.30,bevelEnabled:true,bevelThickness:.062,
+    bevelSize:.045,bevelSegments:2,curveSegments:12});
+  // The black socket remains visible when this independently rendered
+  // fastener is lifted from the parent module on the service bench.
+  const {x,y,z,side}=s;
+  disk(o,dark,x,y,z,s.r*1.075,.15,side?"y":"z",26);
+  add(o,finish,g,x,y+side*.08,z-(side?0:.08),[side?-side*PI/2:PI,0,0]);
 }
 function mount(o,x,y,z,r=1.6){
   disk(o,gold,x,y,z,r,.09,"z",20);disk(o,dark,x,y,z-.07,r*.59,.1,"z",20);
@@ -51,7 +62,7 @@ extrude(shell,mint,back,-5.95,1.9,.37,8);
 ring(shell,mint,0,0,-3.04,206.9,90.1,5.35,17,1.9,.49,9);
 ring(shell,edge,0,0,-.61,207.24,90.4,.52,17.2,2,.07,8);
 for(const x of [-95,95])for(const y of [-32.2,32.2]){
-  disk(shell,edge,x,y,-4.76,2.43,1.3);screw(shell,x,y,-6.54);
+  disk(shell,edge,x,y,-4.76,2.43,1.3);
 }
 for(const x of [-47,47])box(shell,dark,x,-33.5,-4.91,17.3,8.4,.1);
 for(const x of [-86,86]){
@@ -68,7 +79,7 @@ for(const x of [-86,86]){
   rounded(o,graphite,x,40.5,-3.8,26,10,7.2,4.1,.9);
   rounded(o,white,x,42.4,2.87,24,8.5,5.34,3.86,1.03,6);
   rounded(o,chalk,x,42.2,-6.19,24.78,9.6,10,4.7,1.4,6);
-  for(const dx of [-6.6,6.6])screw(o,x+dx,39,-11.2,.98);
+
 }
 const screen=part("screen",32,"front");
 rounded(screen,alloy,0,0,3.76,134.4,78.6,2.1,2,.26,6);
@@ -93,7 +104,7 @@ for(const [x,y] of stickXY){
   const encoder=part(x<0?"leftEncoder":"rightEncoder",-17,"electronics");
   rounded(encoder,alloy,x,y,2,19,18.75,4.6,2.1,.28);
   disk(encoder,graphite,x,y,-.55,7.33,.68);disk(encoder,dark,x,y,-1,3.3,.6);
-  for(const dx of [-7,7])screw(encoder,x+dx,y+6,-.93,.84);
+
 }
 function glyph(o,l,x,y,z){
   const line=(u,v,a,b,t=.61)=>slash(o,ink,x+u,y+v,z,x+a,y+b,t);
@@ -150,7 +161,7 @@ for(const x of [-76.4,76.4]){
 const chassis=part("chassis",7,"chassis");
 rounded(chassis,alloy,0,0,2.29,143,84,.58,2,.15);
 ring(chassis,steel,0,0,1.81,141.65,83,1.05,2.6,.88,.17);
-for(const x of [-70,70])for(const y of [-38,0,38])screw(chassis,x,y,1.1,1.38);
+
 const board=part("board",-19,"electronics",{label:"PCB"});
 const mainShape=poly([[-8,-41],[65,-41],[65,-32],[70,-32],[70,-18],[74.9,-18],[74.9,-1.69],[95,-1.69],[95,-18],[97,-18],[97,28],[71,28],
  [71,39],[25,39],[25,3],[-8,3]]);
@@ -162,7 +173,7 @@ const inputOutline=outline(-85,-1.7,29,60,3);
 inputOutline.holes.push(hole(-85,14.4,9.78));
 extrude(input,pcb,inputOutline,.52,1.08,.09,5,p=>[(-69-p.x)/44,(29-p.y)/48]);
 for(const [x,y] of [[65,-22],[27,-22],[-4,-22],[93,24],[67,34],[28,35],[0,-36]])mount(board,x,y,.3,1.9);
-for(const [x,y] of [[-96,24],[-73,-28],[-95,-26]])screw(input,x,y,-.4,1.22);
+
 
 const membrane=part("pads",16,"chassis");
 for(const [x,y] of [[-85,-11.6],[85,15.2]]){
@@ -247,7 +258,7 @@ for(let i=0;i<14;i++){
   box(card,gold,41.35+1.47*i,23.21,-1.79,.76,2.85,.32);
   box(card,graphite,41.35+1.47*i,25.39,-3.96,.68,1.6,.08);
 }
-for(const x of [41,61])screw(card,x,38,-4.04,.95);
+
 rounded(card,mint,50.6,44.52,-2.42,24.3,2.17,5,.79,.64);
 const jack=part("jack",-48,"module");
 rounded(jack,black,31.6,37.57,-1.93,8.87,14.77,4.87,1.12,.28);
@@ -292,7 +303,7 @@ for(const s of [-1,1]){
   rounded(driver,graphite,x,-36.74,-4.19,16.9,8.82,.33,3.1,.1);
   disk(driver,alloy,x,-36.74,-4.47,3.89,.59);
   disk(driver,steel,x,-36.74,-4.79,3.28,.13);
-  for(const r of [-1,1])screw(driver,x+r*9,-36.69,-4,.79);
+
   for(let k=0;k<2;k++)wire(driver,k?red:black,[[x-7*s,-36+k,-3],[x-11*s,-36+k,-2.5],[x-14*s,-29+k,-2],[x-18*s,-28+k,-1]],.32);
 }
 const antenna=part("antenna",-62,"harness");
@@ -311,7 +322,7 @@ const cover=outline(7.21,19.5,32.2,32,14.12);
 cover.holes.push(hole(7.2,19.5,13.54));
 extrude(duct,steel,cover,-3.69,.67,.16,10);
 torus(duct,chrome,7.2,19.5,-4.05,13.59,.18);
-for(const [x,y] of [[-5,30],[20,30],[19,8]])screw(duct,x,y,-4.04,.97);
+
 const fan=part("cooling",-46,"module",{motion:"rotor",pivot:[7.2,19.5,-2]});
 disk(fan,dark,7.2,19.5,-.05,13.77,.57,"z",64);
 disk(fan,black,7.2,19.5,-1.92,5.75,3.8);
@@ -331,7 +342,7 @@ for(let i=0;i<37;i++)box(fins,i%6===0?copper:steel,1.67+i*.595,38.76,-1.82,.31,7
 const pipe=part("heatpipe",-69,"thermal");
 rounded(pipe,copper,40,4,-2.31,23.4,22,1.19,3.6,.32);
 rounded(pipe,alloy,40,4,-2.92,20.72,18.3,.51,2.1,.14);
-for(const [x,y] of [[31,-4],[49,-4],[31,12]])screw(pipe,x,y,-3.54,1.11);
+
 const track=new T.CatmullRomCurve3([[48,4],[39,4],[32,5],[28,10],[26.5,22],[25,30],[21,35.9],[14,38.5],[3.1,38.5]].map(([x,y])=>new T.Vector3(x,y,0)));
 const tube=new T.TubeGeometry(track,60,2.81,16);
 tube.scale(1,1,.28);
@@ -340,12 +351,14 @@ for(const x of [3.1,48])disk(pipe,copper,x,x>20?4:38.5,-3.63,2.76,1.07);
 const shield=part("shield",-104,"shield");
 const plate=outline(0,0,142.8,84.8,5.2);
 plate.holes.push(hole(7.2,19.5,13.27),outline(47,-38,15.6,7.13,.77));
-for(const [x,y] of [[-67,37],[67,37],[-67,-37],[67,-37],[0,38],[1,-37]])plate.holes.push(hole(x,y,1.32));
+for(const [x,y] of [[-67,37],[67,37],[-67,-37],[67,-37]])plate.holes.push(hole(x,y,1.32));
 extrude(shield,steel,plate,-4.86,.55,.13,9);
 for(const x of [-59,-53,-47,-41,-35,-29,-23,-17])rounded(shield,chrome,x,1,-5.24,2.7,62,.44,1.26,.19);
 ring(shield,alloy,34,3,-5.28,59,57,.48,4,1.25);
 torus(shield,chrome,7.2,19.5,-5.19,13.72,.39);
-for(const [x,y] of [[-67,37],[67,37],[-67,-37],[67,-37],[0,38],[1,-37]])screw(shield,x,y,-5.23,1.63);
+
+
+for(const seat of screws)fastener(seat);
 
 const stem="static/assets/models/nintendo-switch-lite-hdh";
 exportGLB(stem+".glb");
