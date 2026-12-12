@@ -79,6 +79,21 @@ function softwareRenderer(canvas) {
  }
 }
 
+// The same 9 MB scene is opened by the bench, diagrams and investigations.
+// Keep only its immutable source in memory. Each view parses its own scene,
+// materials and mixer and can dispose them without invalidating the next view.
+let liteSource;
+export async function sceneSource(url,signal){
+ async function read(options){
+  const resp=await fetch(url,options);
+  if(!resp.ok)throw new Error("Файл модели недоступен");
+  return resp.arrayBuffer();
+ }
+ if(url!=="/assets/models/nintendo-switch-lite-hdh.glb")return read({signal});
+ if(!liteSource)liteSource=read({}).catch(e=>{liteSource=null;throw e});
+ return liteSource;
+}
+
 export function createRenderer(canvas){
  canvas.tabIndex=0;
 
@@ -184,7 +199,8 @@ export async function makeViewer(host,d,onPick,onStatus){
  function setView(view="iso",instant=false){
   preset=view;
   if(view==="pcb"&&nodes.has("board")){
-   const box=new THREE.Box3().setFromObject(nodes.get("board"));
+   const box=new THREE.Box3();
+   for(const id of ["board","microSD","usb"])if(nodes.has(id))box.expandByObject(nodes.get(id));
    const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
    const distance=Math.max(size.x/camera.aspect,size.y)*.535/Math.tan(camera.fov*Math.PI/360)+size.z/2;
    camGoal=targetGoal=null;controls.target.copy(center);
@@ -271,8 +287,9 @@ export async function makeViewer(host,d,onPick,onStatus){
   disposeFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
  }
  try{
-  const resp=await fetch(d.model,{signal:aborter.signal});if(!resp.ok)throw new Error("Файл модели недоступен");
-  const asset=await loader.parseAsync(await resp.arrayBuffer(),"");if(!host.isConnected){clear();return null}
+  const source=await sceneSource(d.model,aborter.signal);
+  if(!host.isConnected){clear();return null}
+  const asset=await loader.parseAsync(source,"");if(!host.isConnected){clear();return null}
   model=asset.scene;clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
   const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error("Сцена без геометрии");
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);

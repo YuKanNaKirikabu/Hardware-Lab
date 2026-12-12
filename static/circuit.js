@@ -22,7 +22,7 @@ function plan(board,chosen,related){
   svg+='<path stroke="'+(i%3?"#317d9466":"#c8794670")+'" stroke-width=".21" d="M'+x+' '+y+'v-3.1l'+dx+' -6H'+(28+i%27)+'l3 3v'+(5+i%13)+'"/>';
   svg+='<circle cx="'+x+'" cy="'+y+'" r=".35" stroke="#4b8c83" stroke-width=".2"/>';
  }
- for(const [x,y,n,v] of [[27.7,-13,15,1],[29.6,-11.2,11],[32.5,-8.84,10],[25,-34.9,22],[28,-31.65,14],[23.41,-28,9,1],[5,-26,10,1],[9,-24,8],[9,-10,10],[6,-6.84,13],[6,-4.41,12],[48,-29,9,1],[62,-15,17,1],[71,-3,14],[71,1,13],[71,4,13],[78,11,10],[78,15.1,10],[78,19,10],[69,-11,6],[53,-18.54,7],[32,15.5,9],[31,18,10]]){
+ for(const [x,y,n,v] of [[27.7,-13,15,1],[29.6,-11.2,11],[32.5,-8.84,10],[25,-34.9,22],[28,-31.65,14],[23.41,-28,9,1],[5,-26,10,1],[9,-24,8],[9,-10,10],[6,-6.84,13],[6,-4.41,12],[48,-29,9,1],[62,-15,17,1],[71,-3,3],[71,1,13],[71,4,13],[78,11,10],[78,15.1,10],[78,19,10],[69,-11,4],[53,-18.54,7],[32,15.5,9],[31,18,10]]){
   svg+='<g transform="translate('+(100-x)+' '+(42-y)+') rotate('+(v?90:0)+')">';
   for(let i=0;i<n;i++)svg+='<rect x="'+(-1.64*i-.4)+'" y="-.9" width=".86" height="1.8" fill="#c38b54"/><path stroke="#5d716e" stroke-width=".87" d="M'+(-1.64*i)+' -.42v.84"/>';
   svg+='</g>';
@@ -88,7 +88,7 @@ export async function mountCircuit(root,d,params){
   });
   const inner=["chassis","pads","leftEncoder","rightEncoder","lcdFlex","flex","harness"].includes(id);
   const mode=!lite?"exploded":isBoard(id)?"board":inner?"exploded":id==="shield"?"outside":d.parts.find(p=>p.id===id)?.internal?"inside":"outside";
-  view?.state({mode,chosen,amount:mode==="exploded"?.72:0,hidden:map?["daughter"]:id==="shield"?["shell"]:[]});
+  view?.state({mode,chosen,amount:mode==="exploded"?.72:0,hidden:map?["daughter","leftEncoder","rightEncoder"]:id==="shield"?["shell"]:[]});
   view?.setView(map?"pcb":["shell","shield"].includes(id)?"back":"iso",true);
  }
  el("#net-node").onchange=e=>focus(e.target.value);

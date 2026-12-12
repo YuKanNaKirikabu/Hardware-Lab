@@ -1,6 +1,6 @@
 import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
-import {createRenderer} from "./viewer.js";
+import {createRenderer,sceneSource} from "./viewer.js";
 import {studioLight,finishSurfaces} from "./studio.js";
 import {planFor,sessionFor,layoutFor} from "./practice.js";
 import {$,$$,ctx,esc,icon,modesLink} from "./common.js";
@@ -47,15 +47,15 @@ export async function mountBench(root,d,params,onProgress){
   '<a class="guide-switch" role="switch" aria-checked="'+guided+'" href="'+url+direction+'&guide='+(guided?"off":"on")+'"><i></i>'+(guided?"С подсказками":"Без подсказок")+'</a>'+
   '<div class="work-nav"><button id="rotate-piece" class="btn" title="Повернуть деталь (R)">↻ 90°</button><button id="undo-work" class="btn">Отменить</button>'+
   '<button class="btn" id="restart-work">Заново</button><button class="iconbtn" id="full-table" aria-label="Развернуть стол" aria-pressed="false">'+icon("focus")+'</button></div></div>'+
-  '<div class="work-track"><i></i></div><div class="work-caption"><div><strong id="objective"></strong><p id="feedback" aria-live="polite">Загрузка деталей…</p></div><div class="work-score"><b id="total-work"></b><span id="errors"></span><time></time></div></div>'+
-  '<div class="work-mat"><div class="work-slots"></div><canvas aria-label="Стол сборки, вид со стороны задней крышки"></canvas><div class="landing"></div><div class="pick-tag"></div></div>'+
+  '<div class="work-track"><i style="width:0"></i></div><div class="work-caption"><div><strong id="objective"></strong><p id="feedback" aria-live="polite">Загрузка деталей…</p></div><div class="work-score"><b id="total-work"></b><span id="errors"></span><time></time></div></div>'+
+  '<div class="work-mat"><div class="work-slots"></div><canvas aria-label="Стол сборки, вид со стороны задней крышки"></canvas><div class="landing" hidden></div><div class="pick-tag" hidden></div></div>'+
   '<div class="work-foot"><span id="piece-name"></span><div class="work-nav"><button class="btn" id="rack">В ячейку</button><button class="btn" id="zoom-out" aria-label="Отдалить">−</button><button class="btn" id="zoom-reset">100%</button><button class="btn" id="zoom-in" aria-label="Приблизить">+</button></div></div></section>'+
   '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. Колесо меняет масштаб, пустое место сдвигает стол. Ракурс со стороны крышки. Микросхемы и крепёж остаются на своих модулях. У каждого режима своя тренировка в этом браузере.</p>';
  const $b=sel=>$(sel,root),bench=$b(".workbench"),mat=$b(".work-mat"),canvas=$b("canvas");
  const feedback=$b("#feedback"),target=$b(".landing"),tag=$b(".pick-tag");
- const response=await fetch(d.model);
- if(!response.ok)throw Error("Модель недоступна");
- const asset=await new GLTFLoader().parseAsync(await response.arrayBuffer(),"");
+ const source=await sceneSource(d.model);
+ if(!bench.isConnected)return;
+ const asset=await new GLTFLoader().parseAsync(source,"");
  if(!bench.isConnected)return;
  const renderer=createRenderer(canvas),scene=new T.Scene();
  const camera=new T.OrthographicCamera(-8,8,4,-4,.1,80);
