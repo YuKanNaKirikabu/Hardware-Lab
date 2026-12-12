@@ -1,7 +1,7 @@
 import {$,$$,icon,esc,modesLink} from "./common.js";
 import {makeInspection} from "./inspection.js";
 import {tools,screws,sources} from "./service-map.js";
-import {verbs,servicePlan} from "./service.js";
+import {verbs,servicePlan,jointDrill} from "./service.js";
 
 const mm=n=>String(n).replace(".",",")+" мм";
 const outcomes={driver:"Инструмент не подходит. Проверьте профиль и размер.",length:"Длина не соответствует этому гнезду. Винт остался в лотке.",action:"Неверное движение. Проверьте текущее положение крепления.",locked:"Сначала освободите или закрепите узел.",order:"Нарушена последовательность действий.",rotation:"Деталь развёрнута.",position:"Посадочное место не совпадает."};
@@ -15,10 +15,10 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  mat.insertAdjacentHTML("beforeend",'<div class="service-marks"></div>');
  const layer=$(".service-marks",mat);
  bench.insertAdjacentHTML("beforeend",'<dialog class="inspection"><header><div><small></small><h3></h3></div><button class="iconbtn" data-dismiss aria-label="Закрыть">'+icon("close")+'</button></header>'+
- '<div class="inspection-body"><div class="close-up"><canvas aria-label="Объёмная модель крепления"></canvas><span>Потяните для вращения</span></div><div class="controls"></div></div></dialog>');
+ '<div class="inspection-body"><div class="close-up"><canvas aria-label="Объёмная модель крепления"></canvas><span>ЛКМ — действие · ПКМ — вид · колесо — масштаб</span></div><div class="controls"></div></div></dialog>');
  const dlg=$(".inspection",bench),panel=$(".controls",dlg),canvas=$("canvas",dlg);
  const count=length=>screws.filter(s=>!get().secured.has(s.key)&&s.length===length).length;
- let scope=null,focus=null,driver=null,length=null,busy=false;
+ let scope=null,focus=null,driver=null,length=null,busy=false,independent=false;
  const pins=new Map(),meshes=new Map();
  for(const entry of entries.values())entry.pivot.traverse(m=>{
   if(m.isMesh&&m.material?.name?.startsWith("bolt_"))meshes.set(m.material.name,m);
@@ -32,6 +32,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  dlg.oncancel=e=>{if(busy)e.preventDefault()};
  dlg.onclose=()=>{focus=null};
  function openPanel(heading,sub,preview){
+  independent=true;
   $("h3",dlg).textContent=heading;$("small",dlg).textContent=sub;
   dlg.classList.toggle("tray-only",!preview);
   if(!dlg.open)dlg.showModal();
@@ -40,9 +41,9 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   const help=a.tool==="hand"?"":" · "+tools[a.tool]+(a.op==="tighten"?" · "+mm(a.length):"");
   return verbs[a.op]+help;
  }
- function tray(interactive){
+ function tray(interactive,practiceLength){
   return '<div class="lengths">'+bins.map(n=>{
-   const qty=count(n);
+   const qty=practiceLength?Number(practiceLength===n):count(n);
    return '<button class="bin" data-mm="'+n+'" aria-pressed="'+(interactive&&length===n)+'" '+(!interactive||!qty?"disabled":"")+
     '><i style="--size:'+Math.round(n*4.8)+'px"></i><b>'+mm(n)+'</b><span>× '+qty+'</span></button>';
   }).join("")+'</div>';
@@ -76,42 +77,96 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
    '<p>По типу и длине крепёж подобран для учебной модели. Координаты отверстий и распределение винтов разной длины приблизительные.</p>'+
    '<div class="guide-refs">'+sources.map(([label,href])=>'<a target="_blank" rel="noopener noreferrer" href="'+href+'">'+label+' ↗</a>').join("")+'</div>';
  }
- function open(a){
-  if(busy||!get().actions.includes(a))return;
-  begin();focus=a;
-  const swap=a.kind==="exchange",insert=a.op==="tighten";
-  openPanel(badge(a),names[a.kind]+(a.kind==="screw"&&a.op==="loosen"&&guided?" · "+mm(a.length):""),!swap);
-  if(!swap){
-   if(!scope)scope=makeInspection(canvas);
-   scope.show(a);
-  }
-  if(insert&&length&&!count(length))length=null;
-  panel.innerHTML=(swap?'<p>Снятый модуль отправится на проверку. На его место в лотке попадёт исправный модуль. Соберите устройство обратно.</p>':
+ const drillNames={zif:"Шлейф и фиксатор ZIF",screw:"Винт и отвёртка",coax:"Антенный кабель",socket:"Разъём питания",clip:"Защёлка крышки"};
+ function drills(result){
+  openPanel("Работа с креплениями","Отдельная тренировка",false);
+  panel.innerHTML=(result?'<p class="work-message">'+esc(result)+'</p>':"")+
+   '<p>Отсоедините и верните крепление. Эта тренировка не меняет состояние консоли.</p><div class="joint-list">'+
+   Object.keys(drillNames).map(kind=>'<button class="btn" data-drill="'+kind+'">'+drillNames[kind]+'</button>').join("")+'</div>';
+  for(const btn of $$("[data-drill]",panel))btn.onclick=()=>practice(btn.dataset.drill);
+ }
+ function practice(kind){
+  if(!Object.hasOwn(drillNames,kind)||busy)return;
+  const sequence=jointDrill(kind);
+  open(sequence[0],{sequence,n:0,errors:0});
+ }
+ const hints={
+  loosen:"Ведите по кругу против часовой стрелки вокруг шлица. Можно тянуть центр влево.",
+  tighten:"Вращайте головку по часовой стрелке. Можно тянуть центр вправо.",
+  open:"Поднимите тёмный фиксатор за свободный край. Лента остаётся на месте.",
+  out:"Потяните оранжевый шлейф вдоль платы, от разъёма. Фиксатор открыт.",
+  into:"Задвиньте ленту ровно в паз. Ориентируйтесь по белой полоске.",
+  close:"Прижмите тёмный фиксатор к шлейфу. Лента остаётся в пазу.",
+  plug:"Совместите половины разъёма и прижмите штекер к плате.",
+  unplug:"Приподнимите штекер перпендикулярно плате. Беритесь за корпус разъёма.",
+  unclip:"Отведите верхнюю кромку корпуса, пока зацеп не освободится.",
+  clip:"Опустите кромку до совмещения зацепа с пазом."
+ };
+ function open(a,drill=null){
+  if(busy||(!drill&&!get().actions.includes(a)))return;
+  if(!drill)begin();
+  focus=a;
+  const swap=a.kind==="exchange",insert=a.op==="tighten",help=guided||!!drill;
+  const step=drill?"Практика "+(drill.n+1)+" / "+drill.sequence.length+" · ":"";
+  openPanel(badge(a),step+names[a.kind]+(a.kind==="screw"&&a.op==="loosen"&&help?" · "+mm(a.length):""),!swap);
+  independent=!!drill;
+  if(insert&&length&&!drill&&!count(length))length=null;
+  const methods=options[a.kind].map(op=>
+   '<button class="btn" data-op="'+op+'">'+(op==="loosen"?"↶ ":op==="tighten"?"↷ ":"")+verbs[op]+'</button>').join("");
+  panel.innerHTML=swap?
+   '<p>Снятый модуль отправится на проверку. На его место в лотке попадёт исправный модуль. Соберите устройство обратно.</p><div class="service-actions">'+methods+'</div>':
    '<h4>Инструмент</h4><div class="service-tools">'+Object.entries(tools).map(([id,t])=>
-    '<button data-tool="'+id+'" aria-pressed="'+(driver===id)+'">'+t+'</button>').join("")+'</div>')+
-   (insert?'<h4>Длина винта</h4>'+tray(true):"")+
-   '<h4>Действие</h4><div class="service-actions">'+options[a.kind].map(op=>
-    '<button class="btn" data-op="'+op+'">'+(op==="loosen"?"↶ ":op==="tighten"?"↷ ":"")+verbs[op]+'</button>').join("")+
-   '</div><p class="work-message" role="status">'+(guided||swap?instruction(a):"Выберите инструмент и действие.")+'</p>';
+    '<button data-tool="'+id+'" aria-pressed="'+(driver===id)+'">'+t+'</button>').join("")+'</div>'+
+   (insert?'<h4>Длина винта</h4>'+tray(true,drill&&a.length):"")+
+   '<div class="gesture-info"><strong>'+(help?instruction(a):"Ручная операция")+'</strong><p>'+
+   (help?hints[a.op]:"Выберите инструмент и переместите крепление в нужную сторону.")+'</p>'+
+   '<div class="gesture-track"><i></i></div></div>'+
+   '<details class="alt-actions"><summary>Управление кнопками</summary><div class="service-actions">'+methods+'</div></details>';
+  panel.insertAdjacentHTML("beforeend",'<p class="work-message" role="status"></p>');
   const message=$(".work-message",panel);
-  const mark=(attr,b)=>$$("["+attr+"]",panel).forEach(item=>item.setAttribute("aria-pressed",item===b));
+  const mark=(attr,b)=>{
+   $$("["+attr+"]",panel).forEach(item=>item.setAttribute("aria-pressed",item===b));
+   message.classList.remove("incorrect");message.textContent="";
+  };
   for(const btn of $$("[data-tool]",panel))btn.onclick=()=>{driver=btn.dataset.tool;mark("data-tool",btn)};
   for(const btn of $$("[data-mm]",panel))btn.onclick=()=>{length=Number(btn.dataset.mm);mark("data-mm",btn)};
-  for(const btn of $$("[data-op]",panel))btn.onclick=()=>{
-   if(busy||a!==focus)return;
-   if(!swap&&!driver){message.textContent="Выберите инструмент.";return}
-   if(insert&&!length){message.textContent="Выберите винт из лотка.";return}
-   const result=get().work(a.key,swap?"hand":driver,btn.dataset.op,length);
-   if(result!=="ok"){
-    message.textContent=outcomes[result];message.classList.add("incorrect");changed(false,outcomes[result]);return;
-   }
+  function validate(op,commit){
+   if(busy||focus!==a)return false;
+   if(!swap&&!driver){message.textContent="Выберите инструмент.";return false}
+   if(insert&&!length){message.textContent="Выберите винт из лотка.";return false}
+   const tool=swap?"hand":driver;
+   const result=drill?(tool!==a.tool?"driver":a.op!==op?"action":insert&&length!==a.length?"length":"ok"):
+    get()[commit?"work":"check"](a.key,tool,op,length);
+   if(result==="ok"){message.classList.remove("incorrect");message.textContent="";return true}
+   message.textContent=outcomes[result];message.classList.add("incorrect");
+   if(drill)drill.errors++;else changed(false,outcomes[result]);
+   return false;
+  }
+  function apply(op){
+   if(!validate(op,true))return;
    busy=true;
    $$("button",panel).forEach(b=>b.disabled=true);
-   message.classList.remove("incorrect");message.textContent=swap?"Модуль заменён.":"Готово";
-   changed(true);
-   const finish=()=>{busy=false;dlg.close()};
+   message.textContent=swap?"Модуль заменён.":"Готово";
+   if(!drill)changed(true);
+   const finish=()=>{
+    busy=false;
+    if(!drill){dlg.close();return}
+    const next=drill.sequence[++drill.n];
+    if(next)open(next,drill);
+    else drills("Готово · "+drillNames[a.kind]+" · ошибок "+drill.errors);
+   };
    if(swap)finish();else scope.animate(finish);
-  };
+  }
+  for(const btn of $$("[data-op]",panel))btn.onclick=()=>apply(btn.dataset.op);
+  if(!swap){
+   if(!scope)scope=makeInspection(canvas);
+   const meter=$(".gesture-track i",panel);
+   scope.show(a,{guided:help,
+    check:()=>validate(a.op,false),reject:()=>validate("",false),
+    progress:t=>{meter.style.width=t*100+"%"},
+    finish:()=>apply(a.op)
+   });
+  }
  }
  function align(){
   for(const {a,b} of pins.values()){
@@ -156,9 +211,10 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   return {heading:guided?(s.assembly?"Установите ":"Снимите ")+item.name.toLocaleLowerCase("ru"):(s.assembly?"Сборка по памяти":"Разборка по памяти"),
    note:guided?(s.assembly?"Совместите деталь с контуром на корпусе.":"Переместите модуль с корпуса в лоток."):"Переместите следующий модуль."};
  }
- $(".work-foot",bench).insertAdjacentHTML("afterbegin",'<div class="service-status"><span></span><button class="btn" data-joint hidden>Крепление</button><button class="btn" data-bin>Лоток</button><button class="btn" data-jobs>Заменить узел</button></div>');
+ $(".work-foot",bench).insertAdjacentHTML("afterbegin",'<div class="service-status"><span></span><button class="btn" data-joint hidden>Крепление</button><button class="btn" data-bin>Лоток</button><button class="btn" data-jobs>Заменить узел</button><button class="btn" data-drills>Тренажёр</button></div>');
  $("[data-jobs]",bench).onclick=jobs;
+ $("[data-drills]",bench).onclick=()=>drills();
  $("[data-bin]",bench).onclick=report;
  $(".service-status [data-joint]",bench).onclick=()=>open(get().actions[0]);
- return {align,update,caption,dispose(){scope?.dispose();if(dlg.open)dlg.close();dlg.remove()}};
+ return {align,update,caption,practice,paused:()=>dlg.open&&independent,dispose(){scope?.dispose();if(dlg.open)dlg.close();dlg.remove()}};
 }

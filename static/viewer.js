@@ -122,7 +122,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  const light=new THREE.DirectionalLight(0xfff5eb,precision?1.88:2.22);light.position.set(-6,9,10);scene.add(light);
  const rim=new THREE.DirectionalLight(0xe4f0ff,precision?2.08:2.37);rim.position.set(7,8,-11);scene.add(rim);
  const disposeStudio=studioLight(renderer,scene,light,rim);
- if(renderer.isWebGLRenderer){light.castShadow=true;rim.castShadow=true;if(precision)renderer.toneMappingExposure=.97}
+ if(renderer.isWebGLRenderer){light.castShadow=true;rim.castShadow=true;if(precision)renderer.toneMappingExposure=.86}
  const edgeLight=new THREE.DirectionalLight(0xfff8ef,1.15);
  edgeLight.position.set(-10,-2,-4);scene.add(edgeLight);
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];

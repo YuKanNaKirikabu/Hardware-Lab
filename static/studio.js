@@ -100,8 +100,12 @@ export function finishSurfaces(root,renderer,units=1){
    const kind=metal?2:grip?1:0;
    if(/brushed steel/.test(mat.name))mat.roughness=.32;
    if(/rubber|thumb grip/.test(mat.name))mat.roughness=.78;
-   if(/ABS/.test(mat.name))mat.roughness=.49;
-   if(/solder mask|FR4/.test(mat.name))mat.roughness=.37;
+   if(/ABS/.test(mat.name)){
+    mat.roughness=.48;mat.metalness=.012;mat.envMapIntensity=.72;
+   }
+   if(/solder mask|FR4/.test(mat.name)){
+    mat.roughness=.48;mat.metalness=.065;mat.envMapIntensity=.56;
+   }
    mat.customProgramCacheKey=()=>"hdh-finish-"+kind+"-"+units;
    mat.onBeforeCompile=shader=>{
     shader.uniforms.finishNoise={value:tex};

@@ -5,12 +5,12 @@ import {screws,drivePath} from "../static/service-map.js";
 import {parts,add,mat,part,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
 import {preview} from "./studio.mjs";
 
-const mint=mat("PC·ABS / turquoise","#24c2bc",.37,.035,"matte"),
+const mint=mat("PC·ABS / turquoise","#24c2bc",.47,.016,"matte"),
   edge=mat("edge / teal","#169790",.40), seam=mat("gasket","#163737",.72),
   white=mat("PBT / ivory","#faf9f2",.32,.02,"matte"), chalk=mat("rubber / light grey","#e3e3da",.76,0,"matte"),
   black=mat("insulator","#14161e",.6), graphite=mat("graphite","#34373b",.45,.31),
   dark=mat("grommet","#0d171c",.81), ink=mat("legends","#545959",.46),
-  chrome=mat("nickel","#dce2e7",.22,.91), steel=mat("brushed steel","#a4adb1",.36,.79,"matte"),
+  chrome=mat("nickel","#dce2e7",.22,.91), steel=mat("brushed steel","#a4adb1",.34,.82,"matte"),
   alloy=mat("magnesium","#697279",.5,.57), gold=mat("plated gold","#ffce68",.26,.83),
   copper=mat("copper","#e18b4d",.29,.82), ochre=mat("flex","#df8b21",.47,.38),coating=mat("polyimide","#9d4c16",.42),
   green=mat("solder mask","#126449",.48,.24),silk=mat("silkscreen","#ebeee5",.65),
@@ -54,29 +54,93 @@ extrude(front,mint,face,5.6,2.4,.42,9);
 ring(front,mint,0,0,2.18,207.3,90.4,4.55,17.1,2.05,.32,9);
 ring(front,seam,0,0,-.18,207.35,90.52,.38,17.4,1.74,.06,8);
 ring(front,edge,0,0,5.4,135.7,80.3,1.25,2.25,1.2,.1);
+// The rear print is geometry so changing resin colour leaves the lettering intact.
+const print=mat("shell legends","#677578",.52,.16);
+const lettering={
+ N:"06 00 46 40",I:"00 40|20 26|06 46",T:"00 40|20 26",
+ E:"40 00 06 46|03 33",D:"06 00 30 41 45 36 06",O:"10 30 41 45 36 16 05 01 10",
+ S:"40 10 01 02 13 33 44 45 36 06",W:"00 16 23 36 40",
+ C:"40 10 01 05 16 46",H:"00 06|03 43|40 46","0":"10 30 41 45 36 16 05 01 10",
+ "1":"11 20 26|06 46","-":"03 43",M:"06 00 23 40 46",R:"06 00 30 41 42 33 03|23 46",
+ A:"06 20 46|14 34",L:"00 06 46",V:"00 26 40",U:"00 05 16 36 45 40",
+ "+":"03 43|21 25",P:"06 00 30 41 42 33 03"
+};
+function stamp(o,word,x,y,z,height,width,weight,material=print){
+ const pitch=width/word.length;
+ for(const [j,g] of [...word].entries()){
+  if(!lettering[g])continue;
+  for(const path of lettering[g].split("|")){
+   const p=path.split(" ").map(s=>[x+width/2-(j+.14+Number(s[0])*.18)*pitch,y+height*(.5-s[1]/6)]);
+   for(let i=1;i<p.length;i++){
+    const [a,b]=p[i-1],[u,v]=p[i];
+    slash(o,material,a,b,z,u,v,weight,.023);
+   }
+  }
+ }
+}
 const shell=part("shell",-143,"cover");
 const back=outline(0,0,205.9,89.2,16.6);
-for(const x of [-47,47])for(let i=0;i<6;i++) back.holes.push(outline(x+(i-2.5)*2.8,-33.5,1.72,7.6,.81));
-for(const x of [-95,95])for(const y of [-32.2,32.2])back.holes.push(hole(x,y,1.8));
+for(const x of [-31,31])for(let i=0;i<5;i++)back.holes.push(outline(x+(i-2)*2.65,-36,2.1,10.48,1.04));
+const backBolts=screws.filter(s=>s.owner==="shell"&&!s.side);
+for(const {x,y} of backBolts)back.holes.push(hole(x,y,2.1));
 extrude(shell,mint,back,-5.95,1.9,.37,8);
 ring(shell,mint,0,0,-3.04,206.9,90.1,5.35,17,1.9,.49,9);
 ring(shell,edge,0,0,-.61,207.24,90.4,.52,17.2,2,.07,8);
-for(const x of [-95,95])for(const y of [-32.2,32.2]){
+for(const {x,y} of backBolts){
   disk(shell,edge,x,y,-4.76,2.43,1.3);
+  torus(shell,edge,x,y,-6.76,1.86,.13);
 }
-for(const x of [-47,47])box(shell,dark,x,-33.5,-4.91,17.3,8.4,.1);
+for(const x of [-31,31]){
+ box(shell,dark,x,-36,-4.91,14.18,11.02,.1);
+ for(let i=0;i<15;i++)box(shell,graphite,x,-40.68+i*.67,-4.99,13,.11,.08);
+}
 for(const x of [-86,86]){
-  rounded(shell,mint,x,-19,-7.3,24,34,2,10,.89,6);
-  for(const dx of [-5.6,5.6])disk(shell,tealDark,x+dx,-30,-8.32,1.1,.21);
+  rounded(shell,mint,x,-10,-7.3,25.6,39.6,2,11,.95,7);
+  for(const y of [6,-26.3]){
+   disk(shell,edge,x,y,-8.32,1.49,.18);
+   disk(shell,tealDark,x,y,-8.41,1.21,.23);
+  }
+  for(const y of [-20,0,19])box(shell,edge,Math.sign(x)*100.6,y,-3.57,1.7,4.4,1.97);
 }
-rounded(shell,edge,48,-38.9,-6.99,23,8,.27,1.5);
-rounded(shell,mint,48,-38.95,-7.18,22.4,7.5,.24,1.3);
+for(const x of [-64,-43,-19,18,42,64]){
+ for(const sign of [-1,1]){
+  const y=sign*42.18;
+  box(shell,mint,x,y,-3.77,3.8,1.14,2.93);
+  box(shell,edge,x,y-sign*.63,-2.62,3.8,.74,.53);
+ }
+}
+rounded(shell,edge,49.5,-38.9,-6.99,20.5,9.3,.27,1.5);
+rounded(shell,mint,49.5,-38.95,-7.18,19.92,8.7,.24,1.3);
+stamp(shell,"MICRO SD",49.5,-38.75,-7.34,1.26,12.5,.18);
+rounded(shell,tealDark,49.5,-42.73,-7.3,4.2,.73,.11,.33,.06);
+const inkZ=-6.93;
+ring(shell,print,0,29,inkZ,22.34,5.75,.028,2.77,.43,.005,7);
+stamp(shell,"NINTENDO",0,29,inkZ,2.18,16.4,.39);
+ring(shell,print,4.51,6.85,inkZ,7.35,16.33,.034,3.57,1.46,.01,8);
+box(shell,print,1.59,6.85,inkZ,1.46,15.95,.034);
+disk(shell,print,4.45,10.26,inkZ,1.54,.034);
+const emblem=outline(-4.51,6.85,7.35,16.33,3.57);
+emblem.holes.push(hole(-4.45,5.65,1.77));
+extrude(shell,print,emblem,inkZ,.034,0,9);
+box(shell,print,-1.58,6.85,inkZ,1.46,15.95,.034);
+stamp(shell,"NINTENDO",0,-4.74,inkZ,2.19,22.65,.46);
+stamp(shell,"SWITCH",0,-9.6,inkZ,4.27,23.08,.87);
+stamp(shell,"HDH-001",0,-32.1,inkZ,1.13,9.6,.19);
+stamp(shell,"NINTENDO SWITCH LITE",0,-34.5,inkZ,.86,23.84,.12);
+
+
 for(let i=0;i<10;i++)box(shell,dark,7.5+i*2.15,45.68,-2.62,1.34,.12,3.7);
 for(let i=0;i<7;i++)for(const x of [-77,77])box(shell,dark,x+(i-3)*1.76,-45.58,-1.7,.98,.15,3.4);
 for(const x of [-56,-37])rounded(shell,white,x,45.76,1.6,x===-56?8:17,1.65,3,.75,.32);
 for(const x of [-86,86]){
   const o=part(x<0?"leftShoulder":"rightShoulder",-45,"edge");
   rounded(o,graphite,x,40.5,-3.8,26,10,7.2,4.1,.9);
+  // Retaining ears fasten inside the shell, beneath the white trigger.
+  rounded(o,graphite,x,34.4,-3,19.5,4.65,1.05,1.74,.19);
+  for(const s of [-1,1]){
+   disk(o,alloy,x+s*6.6,34,-3.64,1.8,.51);
+   torus(o,chrome,x+s*6.6,34,-3.91,1.42,.09);
+  }
   rounded(o,white,x,42.4,2.87,24,8.5,5.34,3.86,1.03,6);
   rounded(o,chalk,x,42.2,-6.19,24.78,9.6,10,4.7,1.4,6);
 
@@ -349,14 +413,36 @@ tube.scale(1,1,.28);
 add(pipe,copper,tube,0,0,-3.63);
 for(const x of [3.1,48])disk(pipe,copper,x,x>20?4:38.5,-3.63,2.76,1.07);
 const shield=part("shield",-104,"shield");
-const plate=outline(0,0,142.8,84.8,5.2);
-plate.holes.push(hole(7.2,19.5,13.27),outline(47,-38,15.6,7.13,.77));
-for(const [x,y] of [[-67,37],[67,37],[-67,-37],[67,-37]])plate.holes.push(hole(x,y,1.32));
-extrude(shield,steel,plate,-4.86,.55,.13,9);
-for(const x of [-59,-53,-47,-41,-35,-29,-23,-17])rounded(shield,chrome,x,1,-5.24,2.7,62,.44,1.26,.19);
-ring(shield,alloy,34,3,-5.28,59,57,.48,4,1.25);
-torus(shield,chrome,7.2,19.5,-5.19,13.72,.39);
-
+const plate=poly([[-70,41.6],[-19,41.6],[-14,39.4],[-5,39.4],[-4,34],[26,34],[27,41.8],[67,41.8],[71,38],
+ [71,15],[68,13],[68,-6],[71,-10],[71,-38],[66,-42],[57,-42],[57,-33],[39,-33],[39,-42],
+ [9,-42],[8,-35],[-9,-35],[-10,-42],[-68,-42],[-71,-39],[-71,-8],[-68,-5],[-68,14],[-71,18]]);
+const shieldBolts=screws.filter(s=>s.owner==="shield");
+for(const {x,y} of shieldBolts)plate.holes.push(hole(x,y,1.31));
+for(const [x,y] of [[-21,37.4],[30,38.2],[-61,-37.4],[13,-38.9],[62,38]])plate.holes.push(hole(x,y,.91));
+for(const x of [-31,31])for(let i=0;i<5;i++)plate.holes.push(outline(x+(i-2)*2.65,-36,1.92,9.64,.95));
+extrude(shield,steel,plate,-4.86,.55,.13,7);
+for(const {x,y} of shieldBolts){
+ disk(shield,alloy,x,y,-5.22,2.77,.25);
+ torus(shield,chrome,x,y,-5.31,2.27,.13);
+}
+for(const x of [-60,-53,-46,-39,-32,-25,-18]){
+ const h=x===-60?53:61;
+ rounded(shield,alloy,x,3,-5.19,3.8,h,.26,1.86,.11,5);
+ rounded(shield,steel,x,3,-5.33,3.15,h-.44,.38,1.53,.17,5);
+}
+ring(shield,alloy,7.2,17.1,-5.19,32.2,30.5,.36,9,1.47,.12);
+rounded(shield,steel,7.2,17.1,-5.39,29.3,28.1,.42,7.8,.18,7);
+ring(shield,chrome,42,.61,-5.28,40.44,53.01,.36,4,1.01,.13);
+for(const x of [18.75,65.75])rounded(shield,alloy,x,-10,-5.23,1.9,37,.34,.92,.16);
+const film=mat("heat spreader / graphite","#282d32",.48,.24,"matte");
+rounded(shield,film,38,5.21,-5.58,31.25,44.51,.19,1.9,.05);
+rounded(shield,film,13.3,-4.12,-5.62,27.23,25.75,.19,1.32,.05);
+rounded(shield,film,45.68,-19.35,-5.62,15.77,7.72,.21,.9,.09);
+for(const [x,y] of [[-14.4,29],[27.91,31],[63,25.7],[-55,-30],[-16,-26],[23,-27],[58,-26]]){
+ disk(shield,alloy,x,y,-5.26,1.16,.19);
+ disk(shield,chrome,x,y,-5.38,.71,.12);
+}
+stamp(shield,"HDH",5,15,-5.65,1.36,5.77,.25,graphite);
 
 for(const seat of screws)fastener(seat);
 

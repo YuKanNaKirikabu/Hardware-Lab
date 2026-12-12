@@ -49,7 +49,8 @@ export async function mountBench(root,d,params,onProgress){
   }
   return practice;
  }
- let state=fresh(saved),started=(service?state.moves:state.done.size)>0||state.elapsed>0;
+ let state=fresh(saved),started=false;
+ function begin(){if(!started){started=true;last=performance.now()}}
  let mountedService;
  const url=modesLink(d.slug,"steps")+"?direction=";
  const mode=service?"&mode=service":"&mode=quick",hintMode=guided?"":"&guide=off";
@@ -74,8 +75,8 @@ export async function mountBench(root,d,params,onProgress){
  const renderer=createRenderer(canvas),scene=new T.Scene();
  const camera=new T.OrthographicCamera(-8,8,4,-4,.1,80);
  camera.position.set(0,0,22);
- const light=new T.DirectionalLight(0xfff6e8,2.38),rim=new T.DirectionalLight(0xc9dfff,1.48);
- light.position.set(-4,6,13);rim.position.set(7,-3,6);
+ const light=new T.DirectionalLight(0xfff6e8,2.08),rim=new T.DirectionalLight(0xc9dfff,1.18);
+ light.position.set(-6,7,11);rim.position.set(8,-5,5);
  scene.add(light,rim,new T.HemisphereLight(0xf6faff,0x69768b,.79));
  let floor;
  const disposeStudio=studioLight(renderer,scene,light,rim);
@@ -87,7 +88,7 @@ export async function mountBench(root,d,params,onProgress){
   floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.34}));
   floor.receiveShadow=true;floor.position.z=-.49;scene.add(floor);
  }
- if(renderer.isWebGLRenderer)renderer.toneMappingExposure=.96;
+ if(renderer.isWebGLRenderer){renderer.toneMappingExposure=.84;scene.environmentIntensity=.59}
  const sockets=addSockets(asset.scene),colors=new Set();
  asset.scene.traverse(n=>{if(n.isMesh)for(const m of [].concat(n.material))colors.add(m)});
  const cleanFinish=finishSurfaces(asset.scene,renderer);
@@ -196,7 +197,7 @@ export async function mountBench(root,d,params,onProgress){
  }
  function tick(){
   const now=performance.now();
-  if(started&&!document.hidden)state.tick(Math.min(2,(now-last)/1000));
+  if(started&&!document.hidden&&!orbit.inspecting&&!mountedService?.paused())state.tick(Math.min(2,(now-last)/1000));
   last=now;$b("time").textContent=clock(state.elapsed);
  }
  function info(message=""){
@@ -263,6 +264,7 @@ export async function mountBench(root,d,params,onProgress){
  }
  const inBody=(x,y)=>Math.abs(x)<3.92&&Math.abs(y)<1.9;
  function drop(item,x,y){
+  begin();
   const tray=hitTray(x,y),body=inBody(x,y),{id,home,size}=item;
   const tolerance=clamp(Math.min(size.x,size.y)*.28,.145,.55);
   const hit=assembly?Math.hypot(x-home.x,y-home.y)<=Math.max(tolerance,Math.min(.24,9/scale)):!body;
@@ -282,9 +284,8 @@ export async function mountBench(root,d,params,onProgress){
  canvas.addEventListener("pointerdown",e=>{
   if(e.button!==0||drag)return;
   const [x,y]=point(e),item=findAt(x,y,e);
-  if(item&&!started){started=true;last=performance.now()}
   if(service&&state.actions.length&&item&&state.attached(item.id)){
-   state.drop(item.id,"tray",true);select(null,messages.locked);save();return;
+   begin();state.drop(item.id,"tray",true);select(null,messages.locked);save();return;
   }
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,moved:false};
@@ -309,7 +310,7 @@ export async function mountBench(root,d,params,onProgress){
  });
  canvas.addEventListener("pointercancel",cancel);
  canvas.addEventListener("lostpointercapture",()=>{if(drag)cancel()});
- $b("#rotate-piece").onclick=()=>{if(selected){state.rotate(selected.id);save();info()}};
+ $b("#rotate-piece").onclick=()=>{if(selected){begin();state.rotate(selected.id);save();info()}};
  $b("#rack").onclick=()=>{if(selected){state.loose.delete(selected.id);save();info()}};
  $b("#undo-work").onclick=()=>{state.undo();save(true);select(null,"Последнее действие отменено.")};
  let resetTimeout;
@@ -342,12 +343,13 @@ export async function mountBench(root,d,params,onProgress){
  if(service){
   bench.classList.add("service-mode");
   mountedService=serviceControls({bench,entries,d,plan,guided,get:()=>state,place,
-   begin(){if(!started){started=true;last=performance.now()}},
+   begin,
    changed(report,message){tick();save(report);select(null,message)}
   });
  }
  const observer=new ResizeObserver(resize);observer.observe(mat);
  resize();info();tick();
+ if(params.has("drill"))mountedService?.practice(params.get("drill"));
  const ticker=window.setInterval(tick,1000),persist=()=>save();
  document.addEventListener("keydown",keys);window.addEventListener("pagehide",persist);
  return ()=>{

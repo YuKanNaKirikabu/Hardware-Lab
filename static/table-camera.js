@@ -6,10 +6,12 @@ const defaults=()=>({x:0,y:0,yaw:0,tilt:0,zoom:1});
 const hud='<div class="table-camera">'+
  '<button type="button" class="btn" id="orbit-mode" aria-pressed="false" title="Вращать левой кнопкой. Правая кнопка вращает всегда">Вращать</button>'+
  '<button type="button" class="btn" id="inspect-part" aria-pressed="false" title="Осмотреть выбранную деталь или корпус со всех сторон (F)">Осмотр 360°</button>'+
+ '<button type="button" class="btn" id="flip-part" hidden>Перевернуть</button>'+
  '<button type="button" class="btn" id="zoom-out" aria-label="Отдалить">−</button><button type="button" class="btn" id="zoom-reset" title="Вернуть исходный ракурс">100%</button><button type="button" class="btn" id="zoom-in" aria-label="Приблизить">+</button></div>'+
  '<div class="orbit-tip" hidden></div>';
 
 export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dragging}){
+ const orientation=new T.Quaternion(),delta=new T.Quaternion();
  const table=defaults(),view=defaults(),center=new T.Vector3(),v=new T.Vector3();
  let current=table,subject=null,pointer=null,pan=null,rotate=false;
  let w,h,layout,scale,pinch=null;
@@ -46,10 +48,10 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
   if(subject){
    const {box}=subject;
    box.getCenter(center);
-   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,0,yaw,"ZXY")).transpose();
+   const m=new T.Matrix4().makeRotationFromQuaternion(orientation).transpose();
    const size=box.clone().applyMatrix4(m).getSize(v);
    scale=zoom*Math.min(w*.85/Math.max(size.x,.13),h*.80/Math.max(size.y,.13),Math.min(w,h)*5);
-   center.add(new T.Vector3(current.x,current.y,0).applyEuler(new T.Euler(tilt,0,yaw,"ZXY")));
+   center.add(new T.Vector3(current.x,current.y,0).applyQuaternion(orientation));
   }else{
    scale=w/layout.width*zoom;
    const ex=layout.width*.5,ey=layout.height*.5;
@@ -59,7 +61,8 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
    mat.style.backgroundPosition=(w/2-center.x*scale)+"px "+(h/2+center.y*scale)+"px";
    mat.classList.toggle("tilted",!!(tilt||yaw));
   }
-  camera.rotation.set(tilt,0,yaw,"ZXY");
+  if(subject)camera.quaternion.copy(orientation);
+  else camera.rotation.set(tilt,0,yaw,"ZXY");
   camera.position.set(0,0,22).applyQuaternion(camera.quaternion).add(center);
   Object.assign(camera,{left:-w/scale/2,right:w/scale/2,top:h/scale/2,bottom:-h/scale/2});
   camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
@@ -68,7 +71,7 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
  }
  function magnify(k,event){
   if(dragging()||!layout)return;
-  if(!k){Object.assign(current,defaults());update();return}
+  if(!k){Object.assign(current,defaults());orientation.identity();update();return}
   const before=current.zoom;
   current.zoom=clamp(before*k,subject?.35:.68,subject?10:12);
   if(event){
@@ -85,6 +88,7 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
  function mode(){
   $("#orbit-mode").setAttribute("aria-pressed",rotate||!!subject);
   $("#orbit-mode").disabled=!!subject;
+  $("#flip-part").hidden=!subject;
   $("#inspect-part").setAttribute("aria-pressed",!!subject);
   $("#inspect-part").textContent=subject?"К столу":"Осмотр 360°";
   mat.classList.toggle("inspect-mode",!!subject);
@@ -96,7 +100,10 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
   if(dragging())abortDrag();
   pointer=pan=pinch=null;rotate=false;
   if(subject){subject=null;current=table;release()}
-  else{subject=focus();current=view;Object.assign(view,defaults(),{tilt:.28,yaw:-.14})}
+  else{
+   subject=focus();current=view;Object.assign(view,defaults());
+   orientation.setFromEuler(new T.Euler(.28,-.14,0,"ZXY"));
+  }
   mode();update();
  }
  function start(e){
@@ -113,7 +120,7 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
    e.stopImmediatePropagation();e.preventDefault();
    if(dragging())abortDrag();
    canvas.setPointerCapture(e.pointerId);
-   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:current.yaw,tilt:current.tilt};
+   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:current.yaw,tilt:current.tilt,orientation:orientation.clone()};
    if(e.button===1||e.shiftKey)startPan();
   }
  }
@@ -140,8 +147,14 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
   if(pan)shift(dx,dy);
   else{
-   current.yaw=pointer.yaw+dx*.009;
-   current.tilt=subject?pointer.tilt+dy*.009:clamp(pointer.tilt+dy*.009,-68*rad,68*rad);
+   if(subject){
+    const distance=Math.hypot(dx,dy);
+    orientation.copy(pointer.orientation);
+    if(distance)orientation.multiply(delta.setFromAxisAngle(v.set(-dy,-dx,0).normalize(),distance*.009)).normalize();
+   }else{
+    current.yaw=pointer.yaw+dx*.009;
+    current.tilt=clamp(pointer.tilt+dy*.009,-68*rad,68*rad);
+   }
    update();
   }
  }
@@ -160,6 +173,11 @@ export function tableCamera({mat,camera,canvas,render,focus,release,abortDrag,dr
  $("#zoom-reset").onclick=()=>magnify(0);
  $("#orbit-mode").onclick=()=>{rotate=!rotate;mode()};
  $("#inspect-part").onclick=inspect;
+ $("#flip-part").onclick=()=>{
+  if(!subject)return;
+  orientation.multiply(delta.setFromAxisAngle(v.set(0,1,0),Math.PI)).normalize();
+  current.x=current.y=0;update();
+ };
  return {
   place,point,startPan,shift,update,inspect,
   resize(width,height,arrangement){w=width;h=height;layout=arrangement;update()},

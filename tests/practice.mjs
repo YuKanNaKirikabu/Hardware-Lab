@@ -9,10 +9,32 @@ const loadSource=name=>readFileSync(new URL("../static/"+name+".js",import.meta.
 const inline=text=>"data:text/javascript;base64,"+Buffer.from(text).toString("base64");
 const spec=inline(loadSource("service-map"));
 const {screws}=await import(spec);
-const {servicePlan,serviceSession}=await import(inline(loadSource("service").replace("./service-map.js",spec)));
+const {servicePlan,serviceSession,jointDrill}=await import(inline(loadSource("service").replace("./service-map.js",spec)));
 assert.equal(new Set(screws.map(s=>s.key)).size,48);
 assert.deepEqual(screws.filter(s=>s.owner==="shield").map(s=>s.length),[3.1,3.1,3.1,4.5]);
 assert.equal(screws.filter(s=>s.owner==="shell"&&!!s.side).length,4);
+const {motionFor}=await import(inline(loadSource("motion")));
+const center={x:100,y:100},up={x:0,y:-80};
+assert.deepEqual(jointDrill("zif").map(a=>a.op),["open","out","into","close"]);
+for(const a of jointDrill("screw")){
+ const from={x:50,y:101},to={x:50,y:99};
+ const d=motionFor(a,from,center,up);
+ const delta=d(to);
+ assert.ok(Math.abs(delta)<.01,"continuous rotation across the angle seam");
+ assert.equal(delta>0,a.op==="tighten");
+ const sign=a.op==="loosen"?-1:1;
+ const spin=motionFor(a,{x:150,y:100},center,up);
+ let t=0;
+ for(let k=1;k<=64;k++){
+  const theta=sign*k*Math.PI/16;
+  t+=spin({x:100+50*Math.cos(theta),y:100+50*Math.sin(theta)});
+ }
+ assert.ok(t>=1);
+}
+const pull=motionFor(jointDrill("zif")[0],center,center,up);
+assert.equal(pull({x:145,y:100}),0);
+assert.equal(pull({x:145,y:60}),.5);
+assert.equal(pull({x:145,y:100}),-.5);
 const cases=[[true,""],[false,""],...lite.parts.filter(p=>p.id!=="frame").map(p=>[false,p.id])];
 for(const [assembling,target] of cases){
  const p=planFor(lite,assembling),course=servicePlan(p,assembling,target);
@@ -31,6 +53,8 @@ for(const [assembling,target] of cases){
   const n=state.moves;
   const a=state.actions.at(-1);
   if(a){
+   assert.equal(state.check(a.key,a.tool,a.op,a.length),"ok");
+   assert.equal(state.moves,n);
    if(a.op==="tighten"){
     assert.equal(state.work(a.key,a.tool,a.op,12),"length");
     assert.equal(state.moves,n);
@@ -48,10 +72,15 @@ for(const [assembling,target] of cases){
    assert.equal(state.drop(item.id,state.assembly?"body":"tray",true),"ok");
   }
   assert.equal(state.moves,n+1);
-  const errors=state.mistakes;
+  if(a?.kind==="zif"){
+   assert.equal(state.opened.has(a.key),a.op!=="close");
+   assert.equal(state.pulled.has(a.key),a.op==="out");
+  }
+  const errors=state.mistakes,openSet=new Set(state.opened),outSet=new Set(state.pulled);
   state=serviceSession(course,JSON.parse(JSON.stringify(state.snapshot())));
   assert.equal(state.moves,n+1);
   assert.equal(state.mistakes,errors);
+  assert.deepEqual(state.opened,openSet);assert.deepEqual(state.pulled,outSet);
  }
  assert.equal(swaps,target?1:0);
  if(target)assert.equal(loose,insertions);

@@ -1,7 +1,8 @@
 .table-camera{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:6px 12px;border-top:1px solid #ffffff0f;background:#1f2530}
+.table-camera .btn[hidden]{display:none}
 .table-camera .btn{min-height:28px;padding:4px 9px;font-size:12px}
 .table-camera .hdh-finishes{margin-left:auto;padding:0 4px 0 10px}
-.table-camera button[aria-pressed=true]{background:#47326f;border-color:#ad90ed;color:#f1eaff}
+.table-camera>.btn[aria-pressed=true]{background:#47326f;border-color:#ad90ed;color:#f1eaff}
 .table-camera #zoom-out,.table-camera #zoom-in{font-size:16px;line-height:1}
 .table-camera #zoom-reset{font:12px Consolas,monospace}
 .camera-legend{font-size:11px;color:#b9c9dd;margin-left:10px}
@@ -27,6 +28,7 @@
 .hdh-finishes{display:flex;align-items:center;gap:7px;min-height:28px}
 .hdh-finishes>span{font-size:12px;color:#cbd6e3;margin-right:2px}
 .hdh-finishes button,.hdh-finishes label{width:20px;height:20px;box-shadow:inset 0 0 0 1px #ffffff42;flex:none;border-radius:50%;border:0;background:linear-gradient(135deg,#ffffff32,transparent 58%,#0002),var(--finish);position:relative;padding:0;cursor:pointer}
+.hdh-finishes button:after{content:"";position:absolute;inset:-3px;border-radius:50%}
 .hdh-finishes button:hover,.hdh-finishes button[aria-pressed=true],.hdh-finishes label:focus-within{outline:2px solid #fff;outline-offset:2px}
 .hdh-finishes label{background:conic-gradient(#ff6576,#fedb67,#79f4cc,#7296ff,#e07fea,#ff6576);overflow:hidden}
 .hdh-finishes label:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#162632}
@@ -77,7 +79,7 @@ dialog.inspection::backdrop{background:#080e18ad;backdrop-filter:blur(4px)}
 .inspection p.work-message{color:#91d8c6;min-height:2.9em}
 .inspection p.incorrect{color:#ffb198}
 .attempts span{padding:4px 7px;background:#503531;border-radius:4px;color:#ffcaa8}
-.lengths{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lengths{grid-template-columns:repeat(5,minmax(0,1fr))}
 .bin{text-align:center;display:grid;place-items:center;gap:3px;min-height:61px}
 .bin i{height:5px;background:repeating-linear-gradient(107deg,#abb6c3 0 1px,#798494 1px 2px);width:var(--size);position:relative}
 .bin i:after{content:"";position:absolute;width:4px;height:10px;background:#d9e3ea;top:-2.5px;left:-4px;border-radius:2px 0 0 2px}
@@ -112,4 +114,30 @@ dialog.inspection::backdrop{background:#080e18ad;backdrop-filter:blur(4px)}
  .service-pin span::before{inset:-2px}
  .service-mode .work-foot{flex-wrap:wrap}
  .service-mode .work-foot .work-nav{margin-left:auto}
+}
+.inspection:not(.tray-only){width:min(918px,95vw)}
+.inspection:not(.tray-only) .inspection-body{grid-template-columns:52% 1fr}
+.inspection .close-up{min-height:335px;overflow:hidden}
+.inspection .close-up canvas.acting{cursor:grabbing}
+.inspection .close-up span{font-size:11px;bottom:8px;left:8px}
+.inspection .joint-handle{transform:translate(-50%,-50%) rotate(var(--dir));border:1px solid #fcfffc;text-shadow:0 1px 5px #0e2331;position:absolute;display:grid;place-items:center;pointer-events:none;width:30px;height:30px;border-radius:50%;font:600 19px/1 system-ui;background:#0d252bc2;color:white;box-shadow:0 0 0 4px #7fefdb42,0 1px 8px #06343e59}
+.inspection .joint-handle[hidden]{display:none}
+.inspection .joint-handle.twist{transform:translate(-50%,-50%);width:74px;height:74px;display:flex;align-items:flex-start;justify-content:center;line-height:1;font-size:23px;border:2px dashed #e2fff9ae;background:transparent;color:#fff}
+.inspection .joint-handle.twist:before{content:"";position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#42f5cd var(--done),transparent 0deg);mask:radial-gradient(closest-side,transparent 90%,#000 92%)}
+.joint-list{display:grid;gap:7px;margin-top:12px}
+.joint-list .btn{justify-content:flex-start}
+.gesture-info{border-top:1px solid #384152;padding-top:13px;margin:17px 0;font-size:14px;color:#a8e7d5}
+.inspection .gesture-info p{margin:6px 0 11px;color:#d9e3ec}
+.inspection p.work-message{min-height:1.55em;margin-top:6px}
+.gesture-track{height:5px;border-radius:4px;background:#313d4e;overflow:hidden}
+.gesture-track i{height:100%;display:block;background:#6be0c4}
+.alt-actions summary{font-size:12px;color:#bcafdd;cursor:pointer;padding:7px 0}
+.service-status [data-drills]{background:#263e3a;color:#c0f6e8}
+@media(max-width:730px){
+ .inspection .close-up{min-height:155px;height:clamp(155px,32dvh,260px)}
+ .inspection .gesture-info{margin:9px 0;padding-top:8px}
+ .inspection .controls{padding:10px 12px}
+ .inspection h4{margin:10px 0 6px}
+ .inspection .service-tools button{padding:6px 3px}
+ .inspection .close-up span{font-size:10px}
 }
