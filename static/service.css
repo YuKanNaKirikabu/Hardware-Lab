@@ -1,3 +1,38 @@
+.table-camera{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:6px 12px;border-top:1px solid #ffffff0f;background:#1f2530}
+.table-camera .btn{min-height:28px;padding:4px 9px;font-size:12px}
+.table-camera .hdh-finishes{margin-left:auto;padding:0 4px 0 10px}
+.table-camera button[aria-pressed=true]{background:#47326f;border-color:#ad90ed;color:#f1eaff}
+.table-camera #zoom-out,.table-camera #zoom-in{font-size:16px;line-height:1}
+.table-camera #zoom-reset{font:12px Consolas,monospace}
+.camera-legend{font-size:11px;color:#b9c9dd;margin-left:10px}
+.workbench:has(.inspect-mode) :is(#rotate-piece,#undo-work,#rack,#restart-work,.service-status,.guide-switch){display:none}
+.inspect-mode :is(.work-slots,.service-marks,.pick-tag,.landing){display:none}
+.work-mat.inspect-mode{background:#1b2b36 radial-gradient(ellipse at 46% 41%,#526876,#20323f 72%)!important}
+.work-mat.tilted{background-image:linear-gradient(145deg,#2c4b5a,#192c38)!important;background-size:cover!important;background-position:center!important}
+.work-mat.orbiting canvas{cursor:all-scroll}
+.orbit-tip{pointer-events:none;position:absolute;bottom:15px;max-width:94%;left:50%;transform:translateX(-50%);border-radius:8px;background:#0e1929d9;padding:7px 12px;font-size:12px;text-align:center;color:#e3edf6}
+.workbench .work-mat{height:clamp(355px,calc(100dvh - 386px),820px)}
+.workbench.full-table .work-mat{height:auto}
+.workbench .work-nav{flex-wrap:wrap}
+@media(min-width:681px) and (max-height:850px){.workbench .work-mat{height:clamp(335px,calc(100dvh - 324px),670px)}}
+@media(max-width:1130px){.camera-legend{display:none}}
+@media(max-width:740px){
+ .table-camera{padding:6px 8px;row-gap:7px}
+ .workbench .work-mat{height:62dvh;min-height:390px}
+ .table-camera .btn{font-size:11px;padding-inline:7px}
+ .table-camera .hdh-finishes>span{display:none}
+ .table-camera .hdh-finishes{padding-left:0}
+ .table-camera .hdh-finishes button,.table-camera .hdh-finishes label{width:18px;height:18px}
+}
+.hdh-finishes{display:flex;align-items:center;gap:7px;min-height:28px}
+.hdh-finishes>span{font-size:12px;color:#cbd6e3;margin-right:2px}
+.hdh-finishes button,.hdh-finishes label{width:20px;height:20px;box-shadow:inset 0 0 0 1px #ffffff42;flex:none;border-radius:50%;border:0;background:linear-gradient(135deg,#ffffff32,transparent 58%,#0002),var(--finish);position:relative;padding:0;cursor:pointer}
+.hdh-finishes button:hover,.hdh-finishes button[aria-pressed=true],.hdh-finishes label:focus-within{outline:2px solid #fff;outline-offset:2px}
+.hdh-finishes label{background:conic-gradient(#ff6576,#fedb67,#79f4cc,#7296ff,#e07fea,#ff6576);overflow:hidden}
+.hdh-finishes label:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#162632}
+.hdh-finishes input{opacity:0;position:absolute;inset:0;padding:0;width:100%;height:100%;cursor:pointer}
+#extras .hdh-finishes{padding:10px 16px}
+#extras .hdh-finishes button,#extras .hdh-finishes label{width:24px;height:24px}
 .workbench .fastener-toggle[aria-pressed=true]{background:#263e3a;border-color:#60bca6;color:#b1f5df}
 .service-status,.guide-refs,.attempts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .service-status span{color:#bfced9;margin-right:5px;font-size:12px}
@@ -6,8 +41,8 @@
 .service-mode .work-foot .btn{font-size:12px;padding:5px 8px;min-height:29px}
 .service-mode #piece-name{font-size:12px;max-width:22%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .service-status.engaged button[data-joint]{border-color:#5bb7a7;color:#bff3e6}
-.service-pin{position:absolute;background:transparent;padding:0;border:0;cursor:pointer}
-.service-pin span{font:700 11px/1 Consolas,monospace;position:absolute;inset:auto;transform:translate(-50%,-50%);display:grid;place-items:center;width:22px;height:22px;border:1.6px solid #ecf8ff;background:#172931eb;border-radius:50%;box-shadow:0 1px 5px #0006,0 0 0 3px #68eec745;color:white}
+.service-pin{position:absolute;min-width:22px;min-height:22px;overflow:visible;transform:translate(-50%,-50%);background:transparent;padding:0;border:0;cursor:pointer}
+.service-pin span{font:700 11px/1 Consolas,monospace;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:22px;height:22px;border:1.6px solid #ecf8ff;background:#172931eb;border-radius:50%;box-shadow:0 1px 5px #0006,0 0 0 3px #68eec745;color:white}
 .service-pin span::before{content:"";position:absolute;inset:-4px}
 .service-pin:hover,.service-pin:focus{z-index:3}
 .service-pin:hover span,.service-pin:focus-visible span{background:#8549cc;box-shadow:0 0 0 5px #a284ff55}

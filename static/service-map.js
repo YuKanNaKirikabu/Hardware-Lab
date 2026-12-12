@@ -9,7 +9,7 @@ export const sources=[
 ].map(([title,id,part])=>[title,"https://www.ifixit.com/Guide/Nintendo+Switch+Lite+"+part+"+Replacement/"+id]);
 
 export const tools={
- y:"Y00",jis:"JIS 00",fine:"JIS 000",pick:"Медиатор",blade:"Лопатка",tweezer:"Пинцет"
+ y:"Y00",jis:"JIS 00",fine:"JIS 000",pick:"Медиатор",blade:"Лопатка",tweezer:"Пинцет · нейлон"
 };
 export const screws=[];
 function add(owner,tool,length,z,r,coords){

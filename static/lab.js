@@ -1,5 +1,7 @@
 import {$,$$,ctx,esc,icon,api,cat,option,modal,tile,toast,modesLink,isFav} from "./common.js";
 
+import {currentFinish,finishPicker} from "./finishes.js";
+
 const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатория"],circuit:["chip","Схема"],steps:["layers","Разборка и сборка"],faults:["tools","Диагностика"],care:["book","Уход"],quiz:["quiz","Тест"]};
 const views={outside:"Внешний вид",inside:"Изнутри",exploded:"Разнесённый вид",connections:"Соединения",faults:"Неисправности"};
 const titleOf=(d,id)=>d.parts.find(p=>p.id===id)?.name||id;
@@ -104,7 +106,7 @@ export function openLab(main,d,requested,params){
   const removed=tab==="steps"?(assembling?steps.slice(completed+1):steps.slice(0,completed)).flatMap(group):[];
   const staged=tab==="steps"&&assembling&&steps[completed]?group(steps[completed]):[];
   view?.state({chosen,hidden,solo,mode:precise&&tab==="steps"?"steps":mode,amount,removed,staged,fault:mode==="faults"?d.faults[faultIndex]?.part:"",conn});
-  if(d.colors.length)view?.color(color)
+  if(precise||d.colors.length)view?.color(color)
  }
  function syncToolbar(){
   const sel=$("#vmode");if(sel)sel.value=mode;
@@ -242,7 +244,13 @@ export function openLab(main,d,requested,params){
   photo.after(strip)
  }
  function extras(){
-  const box=$("#extras");if(!box||(!d.colors.length&&!d.audio.length))return;
+  const box=$("#extras");
+  if(!box)return;
+  if(precise&&tab!=="overview"){
+   finishPicker(box,hex=>{color=hex;view?.color(hex)});
+   return;
+  }
+  if(!d.colors.length&&!d.audio.length)return;
   box.innerHTML='<section class="panel"><h2>'+(d.profile==="guitar"?"Отделка и электроника":"Звучание переключателей")+'</h2>'+(d.colors.length?'<div class="swatches">'+d.colors.map(c=>'<button class="swatch" data-color="'+esc(c.hex)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" style="--swatch:'+esc(c.hex)+'" aria-pressed="'+(c.hex===color)+'"></button>').join("")+'</div>':'')+(d.audio.length?'<label>'+(d.profile==="guitar"?"Положение переключателя":"Переключатель")+'<select id="sample">'+d.audio.map((s,i)=>option(String(i),s.name,String(audioIndex))).join("")+'</select></label><div class="actions"><button class="btn" id="listen">'+icon("audio")+' Прослушать</button>'+(d.profile==="guitar"?'<label>Громкость<input id="vol" type="range" min="0" max="100" value="58"></label><label>Тембр<input id="tone" type="range" min="0" max="100" value="80"></label>':'')+'</div><p class="hint">Локальные синтезированные примеры. '+(d.profile==="guitar"?"Фраза одинакова, меняется спектр выбранной конфигурации.":"Тип хода описывает усилие. Звук также зависит от пластины, корпуса и кейкапа.")+'</p>':'')+'</section>';
   $$("[data-color]",box).forEach(btn=>btn.onclick=()=>{color=btn.dataset.color;sessionStorage.setItem("color-"+d.slug,color);view?.color(color);
   const photo=$(".overview-photo img");
@@ -255,7 +263,7 @@ export function openLab(main,d,requested,params){
   if($("#sample",box)){$("#sample").onchange=e=>{audioIndex=Number(e.target.value);view?.animate(d.profile==="guitar"?"selector":d.profile==="switch"?"stem":"caps");playAudio()};$("#listen").onclick=playAudio}
   if($("#vol",box)){$("#vol").oninput=e=>{volume=e.target.value/100;if(player)player.volume=volume};$("#tone").oninput=e=>{tone=e.target.value/100;if(player?.labFilter)player.labFilter.frequency.value=400+tone*10500}}
  }
- top();if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
+ top();if(precise)color=currentFinish();else if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
  const body=$("#lab-body");
  function exercise(module){
   let dispose;

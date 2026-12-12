@@ -7,6 +7,10 @@ import {servicePlan,serviceSession} from "./service.js";
 import {serviceControls} from "./service-ui.js";
 import {$,$$,ctx,esc,icon,modesLink} from "./common.js";
 
+import {tableCamera} from "./table-camera.js";
+import {paintShell,finishPicker} from "./finishes.js";
+import {addSockets} from "./sockets.js";
+
 const clamp=T.MathUtils.clamp;
 const clock=s=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,"0")).join(":");
 const messages={
@@ -17,7 +21,7 @@ const messages={
  move:"Деталь оставлена на коврике.",return:"Деталь в своей ячейке."
 };
 export async function mountBench(root,d,params,onProgress){
- const guided=params.get("guide")!=="off",service=params.get("mode")==="service";
+ const guided=params.get("guide")!=="off",service=params.get("mode")!=="quick";
  const repair=service&&d.parts.some(p=>p.id!=="frame"&&p.id===params.get("repair"))?params.get("repair"):"";
  let assembly=!repair&&params.get("direction")!=="disassembly";
  const direction=assembly?"assembly":"disassembly",plan=planFor(d,assembly);
@@ -36,7 +40,7 @@ export async function mountBench(root,d,params,onProgress){
  }catch{storageError=true}
  function fresh(data){
   const practice=service?serviceSession(course,data):sessionFor(plan,data);
-  if(assembly&&!guided&&!data){
+  if(plan.assembly&&!guided&&!data){
    // Only asymmetric modules start turned. Avoid invisible orientation
    // constraints on round caps or unmarked symmetrical pads.
    for(const id of ["heatpipe","board","slot","power","daughter","lcdFlex"]){
@@ -48,19 +52,19 @@ export async function mountBench(root,d,params,onProgress){
  let state=fresh(saved),started=(service?state.moves:state.done.size)>0||state.elapsed>0;
  let mountedService;
  const url=modesLink(d.slug,"steps")+"?direction=";
- const mode=service?"&mode=service":"",hintMode=guided?"":"&guide=off";
+ const mode=service?"&mode=service":"&mode=quick",hintMode=guided?"":"&guide=off";
  const repairParam=repair?"&repair="+encodeURIComponent(repair):"";
  const link=(dir,title)=>'<a class="btn '+(!repair&&direction===dir?"primary":"")+'" href="'+url+dir+mode+hintMode+'">'+title+'</a>';
  root.innerHTML='<section class="workbench"><div class="work-tools"><div class="work-nav">'+link("assembly","Сборка")+link("disassembly","Разборка")+
-  '<a class="btn fastener-toggle" aria-pressed="'+service+'" title="Включить или отключить работу с крепежом и шлейфами" href="'+url+direction+hintMode+(service?"":"&mode=service")+'">'+(service?"✓ ":"")+'Крепёж</a>'+
+  '<a class="btn fastener-toggle" aria-pressed="'+service+'" title="Включить или отключить работу с крепежом и шлейфами" href="'+url+direction+hintMode+(service?"&mode=quick":"&mode=service")+'">'+(service?"✓ Крепёж":"Крепёж")+'</a>'+
   '<a class="btn" href="'+url+direction+'&mode=demo">Показ</a></div>'+
   '<a class="guide-switch" role="switch" aria-checked="'+guided+'" href="'+url+direction+mode+repairParam+'&guide='+(guided?"off":"on")+'"><i></i>'+(guided?"С подсказками":"Без подсказок")+'</a>'+
   '<div class="work-nav"><button id="rotate-piece" class="btn" title="Повернуть деталь (R)">↻ 90°</button><button id="undo-work" class="btn">Отменить</button>'+
   '<button class="btn" id="restart-work">Заново</button><button class="iconbtn" id="full-table" aria-label="Развернуть стол" aria-pressed="false">'+icon("focus")+'</button></div></div>'+
   '<div class="work-track"><i style="width:0"></i></div><div class="work-caption"><div><strong id="objective"></strong><p id="feedback" aria-live="polite">Загрузка деталей…</p></div><div class="work-score"><b id="total-work"></b><span id="errors"></span><time></time></div></div>'+
   '<div class="work-mat"><div class="work-slots"></div><canvas aria-label="Стол сборки, вид со стороны задней крышки"></canvas><div class="landing" hidden></div><div class="pick-tag" hidden></div></div>'+
-  '<div class="work-foot"><span id="piece-name"></span><div class="work-nav"><button class="btn" id="rack">В ячейку</button><button class="btn" id="zoom-out" aria-label="Отдалить">−</button><button class="btn" id="zoom-reset">100%</button><button class="btn" id="zoom-in" aria-label="Приблизить">+</button></div></div></section>'+
-  '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. Колесо меняет масштаб, пустое место сдвигает стол. Ракурс со стороны крышки. '+(service?'Метки открывают крепления. В лотке доступны снятые винты и статистика ошибок. Места установки и последовательность учебные.':'Включите «Крепёж», чтобы потренироваться с отвёртками и разъёмами.')+' У каждого режима своя тренировка в этом браузере.</p>';
+  '<div class="work-foot"><span id="piece-name"></span><div class="work-nav"><button class="btn" id="rack">В ячейку</button></div></div></section>'+
+  '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. ПКМ вращает стол, колесо или два пальца меняют масштаб. Пустое место или Shift сдвигает стол. F открывает осмотр выбранной детали или корпуса. '+(service?'Метки открывают крепления. В лотке доступны снятые винты и статистика ошибок. Места установки и последовательность учебные.':'Включите «Крепёж», чтобы потренироваться с отвёртками и разъёмами.')+' У каждого режима своя тренировка в этом браузере.</p>';
  const $b=sel=>$(sel,root),bench=$b(".workbench"),mat=$b(".work-mat"),canvas=$b("canvas");
  const feedback=$b("#feedback"),target=$b(".landing"),tag=$b(".pick-tag");
  const source=await sceneSource(d.model);
@@ -73,16 +77,19 @@ export async function mountBench(root,d,params,onProgress){
  const light=new T.DirectionalLight(0xfff6e8,2.38),rim=new T.DirectionalLight(0xc9dfff,1.48);
  light.position.set(-4,6,13);rim.position.set(7,-3,6);
  scene.add(light,rim,new T.HemisphereLight(0xf6faff,0x69768b,.79));
+ let floor;
  const disposeStudio=studioLight(renderer,scene,light,rim);
  if(renderer.isWebGLRenderer){
   light.castShadow=true;
   light.shadow.mapSize.set(2048,2048);
   Object.assign(light.shadow.camera,{left:-10,right:10,bottom:-10,top:10});
   light.shadow.camera.updateProjectionMatrix();
-  const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.34}));
+  floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.34}));
   floor.receiveShadow=true;floor.position.z=-.49;scene.add(floor);
  }
  if(renderer.isWebGLRenderer)renderer.toneMappingExposure=.96;
+ const sockets=addSockets(asset.scene),colors=new Set();
+ asset.scene.traverse(n=>{if(n.isMesh)for(const m of [].concat(n.material))colors.add(m)});
  const cleanFinish=finishSurfaces(asset.scene,renderer);
  const parts=new Map(d.parts.map(p=>[p.id,asset.scene.getObjectByName(p.node)]));
  const entries=new Map(),ray=new T.Raycaster(),ndc=new T.Vector2();
@@ -107,11 +114,29 @@ export async function mountBench(root,d,params,onProgress){
  }
  base.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
  for(const item of entries.values())item.pivot.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
- let selected=null,drag=null,layout,w,h,scale,zoom=1,panX=0,panY=0,frame=0,last=performance.now(),confirmUntil=0;
+ let selected=null,drag=null,layout,w,h,scale,frame=0,last=performance.now(),confirmUntil=0;
  const detached=item=>!state.attached(item.id);
- const world=(x,y)=>[(x-w/2)/scale+camera.position.x,(h/2-y)/scale+camera.position.y];
- const point=e=>{const r=canvas.getBoundingClientRect();return world(e.clientX-r.left,e.clientY-r.top)};
- const place=(el,x,y,a,b)=>Object.assign(el.style,{left:(w/2+(x-camera.position.x)*scale)+"px",top:(h/2-(y-camera.position.y)*scale)+"px",width:a*scale+"px",height:b*scale+"px"});
+ const orbit=tableCamera({mat,camera,canvas,render:projectTable,dragging:()=>!!drag,abortDrag:cancel,
+  focus(){
+   const solo=selected&&detached(selected)?selected:null;
+   const box=new T.Box3();
+   if(floor)floor.visible=false;
+   base.visible=!solo;
+   if(base.visible)box.expandByObject(base);
+   for(const item of entries.values()){
+    const show=solo?item===solo:!detached(item);
+    item.pivot.visible=show;
+    if(show)box.expandByObject(item.pivot);
+   }
+   return {box,name:solo?.name||"Корпус в текущем состоянии"};
+  },
+  release(){
+   base.visible=true;if(floor)floor.visible=true;
+   for(const item of entries.values())item.pivot.visible=true;
+  }
+ });
+ const {place,point}=orbit;
+ finishPicker($b(".table-camera"),hex=>{for(const m of colors)paintShell(m,hex);draw()});
  const hint=()=>guided?entries.get(state.next()[0]?.id):null;
  function pose(item){
   const {pivot,home,size,id,slot}=item,s=layout.slots[item.i],xy=state.loose.get(id);
@@ -139,24 +164,17 @@ export async function mountBench(root,d,params,onProgress){
   target.hidden=!show;tag.hidden=!selected||!!drag?.moved;
   if(show){
    const h=selected&&state.next().some(p=>p.id===selected.id)?selected:item;
-   place(target,h.home.x,h.home.y,Math.max(h.size.x+.07,.33),Math.max(h.size.y+.07,.33));
+   place(target,h.home.x,h.home.y,Math.max(h.size.x+.07,.33),Math.max(h.size.y+.07,.33),h.home.z);
    target.classList.toggle("extract",!assembly);
   }
   if(!tag.hidden){
    const v=selected.pivot.position;
-   place(tag,v.x,v.y,Math.max(.35,selected.size.x*selected.pivot.scale.x+.09),Math.max(.35,selected.size.y*selected.pivot.scale.y+.09));
+   place(tag,v.x,v.y,Math.max(.35,selected.size.x*selected.pivot.scale.x+.09),Math.max(.35,selected.size.y*selected.pivot.scale.y+.09),v.z);
   }
  }
- function updateCamera(){
-  scale=w/layout.width*zoom;
-  panX=clamp(panX,-layout.width/2+w/scale/2,layout.width/2-w/scale/2);
-  panY=clamp(panY,-layout.height/2+h/scale/2,layout.height/2-h/scale/2);
-  camera.position.set(panX,panY+layout.shift,22);
-  Object.assign(camera,{left:-w/scale/2,right:w/scale/2,top:h/scale/2,bottom:-h/scale/2});
-  camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-  mat.style.backgroundSize=[scale/4,scale/4,scale,scale].map(v=>v+"px "+v+"px").join(",");
-  mat.style.backgroundPosition=(w/2-camera.position.x*scale)+"px "+(h/2+camera.position.y*scale)+"px";
-  $b("#zoom-reset").textContent=Math.round(100*zoom)+"%";
+ function projectTable(newScale,inspecting){
+  scale=newScale;
+  if(inspecting){draw();return}
   for(const item of entries.values()){
    const s=layout.slots[item.i];
    place(item.slot,s.x,s.y,s.w-.075,s.h-.085);pose(item);
@@ -166,7 +184,7 @@ export async function mountBench(root,d,params,onProgress){
  function resize(){
   w=Math.max(2,mat.clientWidth);h=Math.max(2,mat.clientHeight);
   layout=layoutFor(entries.size,w/h);
-  renderer.setSize(w,h,false);updateCamera();
+  renderer.setSize(w,h,false);orbit.resize(w,h,layout);
  }
 
  let lastStage=state.completed;
@@ -200,6 +218,10 @@ export async function mountBench(root,d,params,onProgress){
   $b("#rack").disabled=!selected||!detached(selected)||!state.loose.has(selected.id);
   $b("#undo-work").disabled=!n;
   mountedService?.update();
+  if(service)for(const [key,{hinge,tail}] of sockets){
+   hinge.rotation.x=state.opened.has(key)?1.39:0;
+   tail.position.y=state.pulled.has(key)?-2.9:0;
+  }
   for(const item of entries.values())pose(item);
   align();draw();
  }
@@ -211,7 +233,7 @@ export async function mountBench(root,d,params,onProgress){
    const s=layout.slots[item.i];return Math.abs(x-s.x)<s.w/2&&Math.abs(y-s.y)<s.h/2;
   });
  }
- function findAt(x,y){
+ function findAt(x,y,e){
   const cell=hitTray(x,y);
   if(cell&&detached(cell)&&!state.loose.has(cell.id))return cell;
   // Rings, membranes and wires can have empty space at the centre of
@@ -221,7 +243,8 @@ export async function mountBench(root,d,params,onProgress){
     Math.hypot(x-item.home.x,y-item.home.y)<=clamp(11/scale,.11,.24));
    if(near)return near;
   }
-  ndc.set((x-camera.position.x)*scale*2/w,(y-camera.position.y)*scale*2/h);
+  const rect=canvas.getBoundingClientRect();
+  ndc.set((e.clientX-rect.left)*2/w-1,1-(e.clientY-rect.top)*2/h);
   ray.setFromCamera(ndc,camera);scene.updateMatrixWorld(true);
   const hits=ray.intersectObjects([...entries.values()].filter(item=>!assembly||detached(item)).map(item=>item.pivot),true);
   if(hits.length){
@@ -258,13 +281,14 @@ export async function mountBench(root,d,params,onProgress){
  function cancel(){drag=null;mat.classList.remove("holding");info()}
  canvas.addEventListener("pointerdown",e=>{
   if(e.button!==0||drag)return;
-  const [x,y]=point(e),item=findAt(x,y);
+  const [x,y]=point(e),item=findAt(x,y,e);
   if(item&&!started){started=true;last=performance.now()}
   if(service&&state.actions.length&&item&&state.attached(item.id)){
    state.drop(item.id,"tray",true);select(null,messages.locked);save();return;
   }
   canvas.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,startX:panX,startY:panY,moved:false};
+  drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,moved:false};
+  if(!item)orbit.startPan();
   if(item)select(item);
  });
  canvas.addEventListener("pointermove",e=>{
@@ -272,29 +296,19 @@ export async function mountBench(root,d,params,onProgress){
   const dx=e.clientX-drag.px,dy=e.clientY-drag.py;
   if(!drag.moved&&Math.hypot(dx,dy)<4)return;
   drag.moved=true;
-  if(!drag.item){panX=drag.startX-dx/scale;panY=drag.startY+dy/scale;updateCamera();return}
-  [drag.x,drag.y]=point(e);mat.classList.add("holding");
+  if(!drag.item){orbit.shift(dx,dy);return}
+  [drag.x,drag.y]=point(e,1.1);mat.classList.add("holding");
   pose(drag.item);align();draw();
  });
  canvas.addEventListener("pointerup",e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const {moved,item}=drag;drag=null;
   mat.classList.remove("holding");
-  if((moved&&item)||(!item&&!moved&&selected))drop(item||selected,...point(e));
+  if((moved&&item)||(!item&&!moved&&selected))drop(item||selected,...point(e,assembly?(item||selected).home.z:0));
   else info();
  });
  canvas.addEventListener("pointercancel",cancel);
  canvas.addEventListener("lostpointercapture",()=>{if(drag)cancel()});
- function magnify(k,point){
-  if(drag)return;
-  const old=zoom;zoom=k?clamp(zoom*k,1,4):1;
-  if(point){panX+=(point[0]-camera.position.x)*(1-old/zoom);panY+=(point[1]-camera.position.y)*(1-old/zoom)}
-  updateCamera();
- }
- canvas.addEventListener("wheel",e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0012),point(e))},{passive:false});
- $b("#zoom-out").onclick=()=>magnify(.8);
- $b("#zoom-in").onclick=()=>magnify(1.25);
- $b("#zoom-reset").onclick=()=>magnify(0);
  $b("#rotate-piece").onclick=()=>{if(selected){state.rotate(selected.id);save();info()}};
  $b("#rack").onclick=()=>{if(selected){state.loose.delete(selected.id);save();info()}};
  $b("#undo-work").onclick=()=>{state.undo();save(true);select(null,"Последнее действие отменено.")};
@@ -307,7 +321,7 @@ export async function mountBench(root,d,params,onProgress){
    resetTimeout=setTimeout(()=>btn.textContent="Заново",3700);return;
   }
   confirmUntil=0;btn.textContent="Заново";drag=null;
-  state=fresh();started=false;save(true);tick();magnify(0);select(null);
+  state=fresh();started=false;save(true);tick();orbit.reset();select(null);
  };
  $b("#full-table").onclick=e=>{
   const active=bench.classList.toggle("full-table");
@@ -316,6 +330,9 @@ export async function mountBench(root,d,params,onProgress){
  };
  function keys(e){
   if(e.ctrlKey||e.altKey||e.metaKey||$("dialog[open]")||e.target.matches("input,textarea,select"))return;
+  if(e.code==="KeyF"){e.preventDefault();orbit.inspect();return}
+  if(e.key==="Escape"&&orbit.exit())return;
+  if(orbit.inspecting)return;
   if(e.code==="KeyR")$b("#rotate-piece").click();
   if(e.key==="Escape"){
    if(drag||selected){selected=null;cancel()}

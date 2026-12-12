@@ -7,13 +7,14 @@ const locks=[
  ["shell","clip",101,0,"Правая рукоятка"],["shell","clip",-101,0,"Левая рукоятка"],
  ["harness","socket",-3.84,-15.58,"Разъём аккумулятора"],
  ["duct","zif",22,13,"Шлейф вентилятора"],
- ["slot","socket",34,25,"Плата считывателя"],
- ["antenna","coax",12,-34.5,"Коаксиальный разъём"],
- ["flex","zif",-77,-28.21,"Шлейф на левой плате"],["flex","zif",-2,-29.54,"Шлейф на основной плате"],
+ ["slot","zif",34,25,"Шлейф считывателя"],
+ ["antenna","coax",12,-35,"Антенна · чёрный кабель"],["antenna","coax",12,-34,"Антенна · белый кабель"],
+ ["flex","zif",-77,-28.21,"Шлейф на левой плате"],["harness","zif",-2,-29.54,"Межплатный шлейф · основная плата"],
  ["lcdFlex","zif",22,-29.56,"Шлейф дисплея"],["lcdFlex","zif",-2.7,-9,"Шлейф сенсора"],
  ["speakerL","socket",-66,-28,"Левый динамик"],["speakerR","socket",66,-28,"Правый динамик"],
- ["board","zif",71,-5,"Шлейф правого стика"],["daughter","zif",-78,5,"Шлейф левого стика"]
-].map(([owner,kind,x,y,label],i)=>({key:"lock_"+i,owner,kind,x,y,label}));
+ ["board","zif",71,-5,"Шлейф правого стика"],["daughter","zif",-78,5,"Шлейф левого стика"],
+ ["daughter","zif",-75,22,"Шлейф громкости"],["daughter","zif",-88,-27,"Шлейф экрана · левая плата"]
+].map(([owner,kind,x,y,label])=>({key:[owner,kind,x,y].join("_"),owner,kind,x,y,label}));
 export const verbs={
  loosen:"Выкрутить",tighten:"Закрутить",open:"Поднять фиксатор",close:"Опустить фиксатор",
  unclip:"Разомкнуть",clip:"Защёлкнуть",unplug:"Отсоединить",plug:"Подключить",
@@ -27,10 +28,11 @@ function batches(group){
  const bolts=screws.filter(owns),ports=locks.filter(owns);
  const fasten=operations(bolts,"loosen");
  const zif=ports.filter(p=>p.kind==="zif");
- const leads=operations(ports.filter(p=>["socket","coax"].includes(p.kind)),"unplug","blade");
+ const leads=ports.filter(p=>["socket","coax"].includes(p.kind)).map(p=>({...p,op:"unplug",tool:p.owner.startsWith("speaker")?"tweezer":"blade"}));
  const clips=operations(ports.filter(p=>p.kind==="clip"),"unclip","pick");
  const stages=[operations(zif,"open","blade"),operations(zif,"out","tweezer")];
- if(group[0].id==="slot")stages.push(fasten,leads);
+ if(group[0].id==="slot")stages.splice(1,0,fasten);
+ else if(group[0].id==="antenna")stages.push(...leads.map(a=>[a]));
  else stages.push(leads,fasten);
  stages.push(clips,group.map(p=>({kind:"piece",key:p.id,owner:p.id,op:"remove"})));
  return stages.filter(stage=>stage.length);
@@ -44,9 +46,15 @@ export function servicePlan(plan,assembly,target){
   const members=group.includes(repair)?[repair]:group;
   return {stage:group[0].stage,assembly:false,batches:batches(members)};
  });
- const reverse=[...steps].reverse().map(step=>({
-  stage:step.stage,assembly:true,batches:[...step.batches].reverse().map(batch=>batch.map(a=>({...a,op:inverse[a.op]})))
- }));
+ const reverse=[...steps].reverse().map(step=>{
+  const batches=[...step.batches].reverse().map(batch=>batch.map(a=>({...a,op:inverse[a.op]})));
+  // Leave the battery unplugged until the interconnect is seated and latched.
+  if(batches[0][0].owner==="harness"){
+   const plug=batches.findIndex(b=>b[0].op==="plug");
+   if(plug>=0)batches.push(...batches.splice(plug,1));
+  }
+  return {stage:step.stage,assembly:true,batches};
+ });
  const passes=repair?[...steps,{assembly:false,stage:-1,batches:[[
   {kind:"exchange",key:"replace",owner:repair.id,op:"replace",tool:"hand"}
  ] ]},...reverse]:assembly?reverse:steps;
@@ -55,14 +63,26 @@ export function servicePlan(plan,assembly,target){
  return {timeline,total,repair,initial:assembly&&!repair,groups:passes.length,pieces:plan.pieces};
 }
 
+// Practice one joint in both directions, independently of the console.
+export function jointDrill(kind){
+ const point=kind==="screw"?screws[0]:locks.find(p=>p.kind===kind);
+ const sequence={
+  zif:[["open","blade"],["out","tweezer"],["into","tweezer"],["close","blade"]],
+  socket:[["unplug","blade"],["plug","blade"]],coax:[["unplug","blade"],["plug","blade"]],
+  clip:[["unclip","pick"],["clip","pick"]],screw:[["loosen",point.tool],["tighten",point.tool]]
+ }[kind];
+ return sequence.map(([op,tool])=>({...point,op,tool,label:kind==="screw"?"Винт крышки":point.label}));
+}
+
 export function serviceSession(course,saved){
  const byId=new Map(course.pieces.map(p=>[p.id,p]));
  const history=[],loose=new Map(),turns=new Map(),secured=new Set(),fixed=new Set();
- const difficulties={};
+ const difficulties={},opened=new Set(),pulled=new Set();
  let index=0,waiting=[],mistakes=0,elapsed=0;
  function current(){return course.timeline[index]}
  function reset(){
-  index=0;history.length=0;secured.clear();fixed.clear();
+  index=0;history.length=0;secured.clear();fixed.clear();opened.clear();pulled.clear();
+  if(course.initial)for(const l of locks)if(l.kind==="zif"){opened.add(l.key);pulled.add(l.key)}
   if(!course.initial){
    for(const p of course.pieces)fixed.add(p.id);
    for(const s of screws)secured.add(s.key);
@@ -76,6 +96,13 @@ export function serviceSession(course,saved){
   if(kind==="piece"){
    if(assembly)fixed.add(owner);else fixed.delete(owner);
    loose.delete(owner);turns.delete(owner);
+  }
+  if(kind==="zif"){
+   const {op}=waiting[i];
+   if(op==="open")opened.add(key);
+   if(op==="close")opened.delete(key);
+   if(op==="out")pulled.add(key);
+   if(op==="into")pulled.delete(key);
   }
   if(kind==="screw"){
    if(assembly)secured.add(key);else secured.delete(key);
@@ -113,13 +140,18 @@ export function serviceSession(course,saved){
   if(!hit)return fail("position");
   accept(id);return "ok";
  }
- function work(key,tool,op,length){
+ function check(key,tool,op,length){
   const item=waiting.find(a=>a.key===key);
   if(!item||item.kind==="piece")return fail("order");
   if(tool!==item.tool)return fail("driver");
   if(item.op!==op)return fail("action");
   if(op==="tighten"&&item.length!==length)return fail("length");
-  accept(key);return "ok";
+  return "ok";
+ }
+ function work(key,tool,op,length){
+  const result=check(key,tool,op,length);
+  if(result==="ok")accept(key);
+  return result;
  }
  function undo(){
   if(!history.length)return;
@@ -131,7 +163,7 @@ export function serviceSession(course,saved){
   for(const [id,r] of oldTurns)if(!fixed.has(id))turns.set(id,r);
  }
  return {
-  work,drop,undo,secured,loose,turns,course,difficulties,
+  work,check,drop,undo,secured,opened,pulled,loose,turns,course,difficulties,
   get moves(){return history.length},
   get completed(){return current()?.stage??course.groups},
   get assembly(){return current()?.assembly??(!!course.repair||course.initial)},

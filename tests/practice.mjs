@@ -55,7 +55,18 @@ for(const [assembling,target] of cases){
  }
  assert.equal(swaps,target?1:0);
  if(target)assert.equal(loose,insertions);
- else assert.equal(course.total,101);
+ else {
+  assert.equal(course.total,107);
+  const ops=course.timeline.flatMap(stage=>stage.batch);
+  const harness=ops.filter(a=>a.owner==="harness").map(a=>a.op);
+  assert.deepEqual(harness,assembling?["install","into","close","plug"]:["open","out","unplug","remove"]);
+  assert.equal(ops.filter(a=>a.kind==="coax").length,2);
+  assert.equal(ops.filter(a=>a.op===(assembling?"into":"out")).length,10);
+  if(!assembling){
+   const slot=ops.filter(a=>a.owner==="slot").map(a=>a.op);
+   assert.deepEqual(slot,["open",...Array(7).fill("loosen"),"out","remove"]);
+  }
+ }
  assert.equal(state.secured.size,assembling||target?48:0);
  for(const item of p.pieces)assert.equal(state.attached(item.id),!!(assembling||target));
  for(let k=course.total;k>0;k--)state.undo();

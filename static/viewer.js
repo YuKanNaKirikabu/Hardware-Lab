@@ -3,6 +3,9 @@ import {autoDirection,fitsView,movement,studioLight,finishSurfaces} from "./stud
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
+import {paintShell} from "./finishes.js";
+import {addSockets} from "./sockets.js";
+
 const clamp=THREE.MathUtils.clamp;
 const cameraViews={iso:[.41,.25,1],front:[0,0,1],back:[0,0,-1],side:[1,.04,.05],top:[0,1,.05]};
 const connColors={"Питание":0xffbe70,"Сигнал":0xb69aff,"Данные":0x6abbd3,"Механика":0x71d2ae,"Тепло":0xf57946,"Воздух":0x5bc8e3};
@@ -290,7 +293,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   const source=await sceneSource(d.model,aborter.signal);
   if(!host.isConnected){clear();return null}
   const asset=await loader.parseAsync(source,"");if(!host.isConnected){clear();return null}
-  model=asset.scene;clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
+  model=asset.scene;if(precision)addSockets(model);clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
   const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error("Сцена без геометрии");
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);
   const wrapper=new THREE.Group();scene.add(wrapper);wrapper.add(model);wrapper.position.copy(center).multiplyScalar(-1);
@@ -355,7 +358,13 @@ export async function makeViewer(host,d,onPick,onStatus){
   const dir=camGoal?camGoal.clone().sub(targetGoal):camera.position.clone().sub(controls.target);
   targetGoal=p;camGoal=dir.normalize().multiplyScalar(distance).add(p);wake()
  },
- color(hex){for(const x of mats)if(x.body)x.mat.color.set(hex);wake()},
+ color(hex){
+  for(const x of mats){
+   if(precision)paintShell(x.mat,hex);
+   else if(x.body)x.mat.color.set(hex);
+  }
+  wake();
+ },
  animate(id,clip){const item=clips.find(c=>c.name===(clip||"mechanism-"+id));
    activeClip?.stop();activeClip=null;animPart="";
    if(item&&mixer){activeClip=mixer.clipAction(item);activeClip.reset().setLoop(THREE.LoopOnce,1).play()}

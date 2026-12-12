@@ -71,7 +71,7 @@ export function autoDirection(mode,amount,dir){
 
 // Submillimetre grain in model space. Sampling the XY, YZ and ZX projections
 // keeps the finish continuous over bevels, independently of printed label UVs.
-export function finishSurfaces(root,renderer){
+export function finishSurfaces(root,renderer,units=1){
  if(!renderer.isWebGLRenderer)return ()=>{};
  const n=256,bytes=new Uint8Array(n*n*4);
  let seed=1877;
@@ -95,18 +95,24 @@ export function finishSurfaces(root,renderer){
    seen.add(mat);
    if(mat.map)mat.map.anisotropy=8;
    if(/glass|LCD|legends|silkscreen/.test(mat.name))continue;
-   const metal=mat.metalness>.48,grip=/rubber|ABS|PBT|grommet|epoxy/.test(mat.name);
+   const metal=mat.metalness>.48,grip=/rubber|ABS|PBT|grommet|epoxy|grip|soft feet/.test(mat.name);
    if(!metal&&!grip&&!/FR4|cell label|solder mask|flex|polyimide/.test(mat.name))continue;
    const kind=metal?2:grip?1:0;
-   mat.customProgramCacheKey=()=>"hdh-finish-"+kind;
+   if(/brushed steel/.test(mat.name))mat.roughness=.32;
+   if(/rubber|thumb grip/.test(mat.name))mat.roughness=.78;
+   if(/ABS/.test(mat.name))mat.roughness=.49;
+   if(/solder mask|FR4/.test(mat.name))mat.roughness=.37;
+   mat.customProgramCacheKey=()=>"hdh-finish-"+kind+"-"+units;
    mat.onBeforeCompile=shader=>{
     shader.uniforms.finishNoise={value:tex};
     shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vSurface=position;");
     shader.fragmentShader="varying vec3 vSurface;\nuniform sampler2D finishNoise;\n"+shader.fragmentShader
      .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
-      vec3 grainCoord = vSurface * ${grip?"1.22":"1.56"};
+      vec3 grainCoord = vSurface * ${((grip?1.22:1.56)/units).toFixed(6)};
       vec3 grain = texture2D(finishNoise,grainCoord.xy + grainCoord.z*vec2(.31,.53)).rgb - 0.5;
       float brush = texture2D(finishNoise,grainCoord.xy*vec2(.09,.54)+grainCoord.z*.18).b-.5;
+      float fineBrush = texture2D(finishNoise,grainCoord.xy*vec2(.16,2.1)+grainCoord.z*.64).b-.5;
+      brush += fineBrush*.48;
       roughnessFactor = clamp(roughnessFactor + ${metal?"brush*.26+grain.g*.12":"grain.r*.19"},.12,.98);
       diffuseColor.rgb *= 1.0 + ${metal?".042*brush":".065*grain.g"};`)
      .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>

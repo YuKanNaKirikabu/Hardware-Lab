@@ -116,8 +116,8 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  function align(){
   for(const {a,b} of pins.values()){
    if(a.kind==="exchange"){
-    const v=entries.get(a.owner).pivot.position;place(b,v.x,v.y,0,0);
-   }else place(b,-a.x/28,a.y/28,0,0);
+    const v=entries.get(a.owner).pivot.position;place(b,v.x,v.y,0,0,v.z);
+   }else place(b,-a.x/28,a.y/28,0,0,-(a.z??-2)/28);
   }
  }
  function update(){
