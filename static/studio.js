@@ -68,3 +68,52 @@ export function autoDirection(mode,amount,dir){
   if(mode==="exploded")return dir.set(.14+amount*1.66,.25+amount*.36,-1).normalize();
   return dir.set(.29,.32,1).normalize();
 }
+
+// Submillimetre grain in model space. Sampling the XY, YZ and ZX projections
+// keeps the finish continuous over bevels, independently of printed label UVs.
+export function finishSurfaces(root,renderer){
+ if(!renderer.isWebGLRenderer)return ()=>{};
+ const n=256,bytes=new Uint8Array(n*n*4);
+ let seed=1877;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24);
+ for(let y=0;y<n;y++){
+  const streak=rand();
+  for(let x=0;x<n;x++){
+   const k=(y*n+x)*4;
+   bytes[k]=rand();bytes[k+1]=rand();bytes[k+2]=.70*streak+.30*rand();bytes[k+3]=255;
+  }
+ }
+ const tex=new THREE.DataTexture(bytes,n,n);
+ tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+ tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipMapLinearFilter;
+ tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+ const seen=new Set();
+ root.traverse(node=>{
+  if(!node.isMesh)return;
+  for(const mat of [].concat(node.material)){
+   if(!mat.isMeshStandardMaterial||seen.has(mat))continue;
+   seen.add(mat);
+   if(mat.map)mat.map.anisotropy=8;
+   if(/glass|LCD|legends|silkscreen/.test(mat.name))continue;
+   const metal=mat.metalness>.48,grip=/rubber|ABS|PBT|grommet|epoxy/.test(mat.name);
+   if(!metal&&!grip&&!/FR4|cell label|solder mask|flex|polyimide/.test(mat.name))continue;
+   const kind=metal?2:grip?1:0;
+   mat.customProgramCacheKey=()=>"hdh-finish-"+kind;
+   mat.onBeforeCompile=shader=>{
+    shader.uniforms.finishNoise={value:tex};
+    shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vSurface=position;");
+    shader.fragmentShader="varying vec3 vSurface;\nuniform sampler2D finishNoise;\n"+shader.fragmentShader
+     .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+      vec3 grainCoord = vSurface * ${grip?"1.22":"1.56"};
+      vec3 grain = texture2D(finishNoise,grainCoord.xy + grainCoord.z*vec2(.31,.53)).rgb - 0.5;
+      float brush = texture2D(finishNoise,grainCoord.xy*vec2(.09,.54)+grainCoord.z*.18).b-.5;
+      roughnessFactor = clamp(roughnessFactor + ${metal?"brush*.26+grain.g*.12":"grain.r*.19"},.12,.98);
+      diffuseColor.rgb *= 1.0 + ${metal?".042*brush":".065*grain.g"};`)
+     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      vec3 scatter = vec3(grain.r,${metal?"brush":"grain.g"},grain.b);
+      normal=normalize(normal+scatter*${metal?".094":grip?".114":".052"});`);
+   };
+  }
+ });
+ return ()=>tex.dispose();
+}

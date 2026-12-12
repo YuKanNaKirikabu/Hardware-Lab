@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {autoDirection,fitsView,movement,studioLight} from "./studio.js";
+import {autoDirection,fitsView,movement,studioLight,finishSurfaces} from "./studio.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
@@ -79,9 +79,9 @@ function softwareRenderer(canvas) {
  }
 }
 
-export async function makeViewer(host,d,onPick,onStatus){
- const canvas=document.createElement("canvas");canvas.tabIndex=0;canvas.setAttribute("aria-label","Трёхмерная модель "+d.title);
- host.prepend(canvas);
+export function createRenderer(canvas){
+ canvas.tabIndex=0;
+
  let renderer;
  try{
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:true});
@@ -90,6 +90,13 @@ export async function makeViewer(host,d,onPick,onStatus){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.setClearColor(0,0);
   renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.dataset.renderer="webgl";
  }catch(e){if(canvas.getContext("2d")){renderer=softwareRenderer(canvas);canvas.dataset.renderer="canvas"}else{canvas.remove();throw new Error("Не удалось создать графический контекст")}}
+ return renderer;
+}
+
+export async function makeViewer(host,d,onPick,onStatus){
+ const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Трёхмерная модель "+d.title);
+ host.prepend(canvas);
+ const renderer=createRenderer(canvas);
  const precision=d.model.endsWith("-hdh.glb");
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(precision?26:36,1,.014,200),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.15;controls.maxDistance=60;controls.minDistance=.5;
@@ -103,6 +110,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];
  const links=new THREE.Group();scene.add(links);
  const aborter=new AbortController();let disposed=false,frame=0,last=0,mode="outside",amount=0,chosen="",hidden=new Set(),removed=new Set(),staged=new Set(),activeConn="",fault="",animPart="",animStart=0,model,radius=2,mixer,clips=[],activeClip=null,camGoal=null,targetGoal=null;
+ let disposeFinish=()=>{};
  let ready=false,preset="iso",solo="",firstState=true;
  const corners=[];
  function wake(){if(!frame&&!disposed)frame=requestAnimationFrame(draw)}
@@ -212,7 +220,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  function clear(){
   disposed=true;aborter.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();mixer?.stopAllAction();
   scene.traverse(n=>{n.geometry?.dispose();for(const m of [].concat(n.material||[])){for(const value of Object.values(m))if(value?.isTexture)value.dispose();m.dispose?.()}});
-  disposeStudio();renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
+  disposeFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
  }
  try{
   const resp=await fetch(d.model,{signal:aborter.signal});if(!resp.ok)throw new Error("Файл модели недоступен");
@@ -249,6 +257,7 @@ export async function makeViewer(host,d,onPick,onStatus){
      mats.push({id,mat,glow:mat.emissive?.clone(),intensity:mat.emissiveIntensity,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
     n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material)
   });
+  if(precision)disposeFinish=finishSurfaces(model,renderer);
   for(const [index,c] of d.connections.entries()){
    if(!nodes.has(c.a)||!nodes.has(c.b))continue;
    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(9),3));

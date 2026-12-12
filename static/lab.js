@@ -247,6 +247,15 @@ export function openLab(main,d,requested,params){
  }
  top();if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
  const body=$("#lab-body");
+ function exercise(module){
+  let dispose;
+  module.then(m=>alive?m(body,d,params,(dir,count)=>{direction=dir;completed=count;saveStep()}):null)
+   .then(fn=>{if(alive)dispose=fn;else fn?.()})
+   .catch(e=>{if(alive)body.innerHTML='<section class="panel"><h2>Не удалось открыть стенд</h2><p>'+esc(e.message)+'</p><a class="btn" href="'+goTab("viewer")+'">К модели</a></section>'});
+  return ()=>{alive=false;dispose?.()};
+ }
+ if(tab==="steps"&&precise&&params.get("mode")!=="demo")
+  return exercise(import("./bench.js").then(m=>m.mountBench));
  if(tab==="overview"){
   body.innerHTML='<div class="overview-grid"><div class="overview-media"><div class="overview-photo tone-'+esc(d.category)+'"><img src="'+esc(currentCover())+'" alt="'+esc(d.title)+'"><a class="btn primary" href="'+goTab("viewer")+'">'+icon("cube")+' Открыть в 3D</a></div></div><section class="panel"><span class="eyebrow">Карточка устройства</span><h2>'+esc(d.title)+'</h2><p>'+esc(d.description)+'</p><dl>'+Object.entries(d.specs).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl></section></div><div id="extras"></div><section class="panel">'+(d.fact!==d.description?'<h2>Факты и источники</h2><p>'+esc(d.fact)+'</p>':'<h2>Источники</h2>')+'<p class="source-links">'+sourceLinks+'</p></section><div class="section-title"><h2>Связанные модели</h2></div><div class="cards">'+ctx.cards.filter(v=>v.slug!==d.slug&&v.category===d.category).slice(0,4).map(v=>tile(v)).join("")+'</div>';
   gallery();extras()
@@ -255,6 +264,7 @@ export function openLab(main,d,requested,params){
  }else{
   const presets=precise&&tab==="viewer"?'<div class="presets">'+Object.entries(labels).slice(0,4).map(([k,l])=>'<button type="button" data-preset="'+k+'">'+l+'</button>').join("")+'</div>':"";
   body.innerHTML='<div class="lab-grid '+(precise?"detail-scene":"")+'"><section class="viewport-panel">'+presets+'<div id="stage" class="stage"><button id="enlarge-stage" class="iconbtn" title="Развернуть модель" aria-label="Развернуть модель" aria-pressed="false">'+icon("focus")+'</button><div class="stage-name">'+icon("cube")+'<span id="renderstate">Загружаем 3D…</span></div></div><div id="vcontrols"></div><div class="stage-help">Вращение — перетаскивание · Масштаб — колесо или щипок · Сдвиг — правая кнопка или два пальца</div></section><aside id="inspector" class="panel inspector"></aside></div>'+(tab!=="viewer"?'<section class="exercise panel" id="exercise"></section>':'')+'<div id="extras"></div>';
+  if(precise&&tab==="steps")body.insertAdjacentHTML("afterbegin",'<div class="actions"><a class="btn primary" href="'+goTab("steps")+'?direction=assembly">Собрать вручную</a><a class="btn" href="'+goTab("steps")+'?direction=disassembly">Разобрать вручную</a></div>');
   toolbar();inspector();extras();
   const expand=$("#enlarge-stage");
   expand.onclick=()=>{

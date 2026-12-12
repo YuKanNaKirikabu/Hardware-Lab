@@ -1,0 +1,290 @@
+import * as T from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {createRenderer} from "./viewer.js";
+import {studioLight,finishSurfaces} from "./studio.js";
+import {planFor,sessionFor,layoutFor} from "./practice.js";
+import {$,$$,ctx,esc,icon,modesLink} from "./common.js";
+
+const clamp=T.MathUtils.clamp;
+const clock=s=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,"0")).join(":");
+const messages={
+ order:"Сейчас этот модуль нельзя переместить. Проверьте порядок слоёв.",
+ rotation:"Разверните деталь. Ориентация не совпадает с посадочным местом.",
+ position:"Контуры не совпали. Проверьте сторону и центр детали.",
+ move:"Деталь оставлена на коврике.",return:"Деталь в своей ячейке."
+};
+export async function mountBench(root,d,params,onProgress){
+ const assembly=params.get("direction")!=="disassembly",guided=params.get("guide")!=="off";
+ const direction=assembly?"assembly":"disassembly",plan=planFor(d,assembly);
+ const storage=["hw.table.2",ctx.user?.key||ctx.user?.name||ctx.user?.username||"guest",d.slug,d.revision,d.seed_version,direction,guided].join("/");
+ let saved,storageError=false;
+ try{saved=JSON.parse(localStorage.getItem(storage))}catch{storageError=true}
+ let state=sessionFor(plan,saved);
+ const url=modesLink(d.slug,"steps")+"?direction=";
+ const link=(dir,title)=>'<a class="btn '+(direction===dir?"primary":"")+'" href="'+url+dir+(guided?"":"&guide=off")+'">'+title+'</a>';
+ root.innerHTML='<section class="workbench"><div class="work-tools"><div class="work-nav">'+link("assembly","Сборка")+link("disassembly","Разборка")+
+  '<a class="btn" href="'+url+direction+'&mode=demo">Показ</a></div>'+
+  '<a class="guide-switch" role="switch" aria-checked="'+guided+'" href="'+url+direction+'&guide='+(guided?"off":"on")+'"><i></i>'+(guided?"С подсказками":"Без подсказок")+'</a>'+
+  '<div class="work-nav"><button id="rotate-piece" class="btn" title="Повернуть деталь (R)">↻ 90°</button><button id="undo-work" class="btn">Отменить</button>'+
+  '<button class="btn" id="restart-work">Заново</button><button class="iconbtn" id="full-table" aria-label="Развернуть стол" aria-pressed="false">'+icon("focus")+'</button></div></div>'+
+  '<div class="work-track"><i></i></div><div class="work-caption"><div><strong id="objective"></strong><p id="feedback" aria-live="polite">Загрузка деталей…</p></div><div class="work-score"><b id="total-work"></b><span id="errors"></span><time></time></div></div>'+
+  '<div class="work-mat"><div class="work-slots"></div><canvas aria-label="Стол сборки, вид со стороны задней крышки"></canvas><div class="landing"></div><div class="pick-tag"></div></div>'+
+  '<div class="work-foot"><span id="piece-name"></span><div class="work-nav"><button class="btn" id="rack">В ячейку</button><button class="btn" id="zoom-out" aria-label="Отдалить">−</button><button class="btn" id="zoom-reset">100%</button><button class="btn" id="zoom-in" aria-label="Приблизить">+</button></div></div></section>'+
+  '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. Колесо меняет масштаб, пустое место сдвигает стол. Ракурс со стороны крышки. Микросхемы и крепёж остаются на своих модулях. У каждого режима своя тренировка в этом браузере.</p>';
+ const $b=sel=>$(sel,root),bench=$b(".workbench"),mat=$b(".work-mat"),canvas=$b("canvas");
+ const feedback=$b("#feedback"),target=$b(".landing"),tag=$b(".pick-tag");
+ const response=await fetch(d.model);
+ if(!response.ok)throw Error("Модель недоступна");
+ const asset=await new GLTFLoader().parseAsync(await response.arrayBuffer(),"");
+ if(!bench.isConnected)return;
+ const renderer=createRenderer(canvas),scene=new T.Scene();
+ const camera=new T.OrthographicCamera(-8,8,4,-4,.1,80);
+ camera.position.set(0,0,22);
+ const light=new T.DirectionalLight(0xfff6e8,2.38),rim=new T.DirectionalLight(0xc9dfff,1.48);
+ light.position.set(-4,6,13);rim.position.set(7,-3,6);
+ scene.add(light,rim,new T.HemisphereLight(0xf6faff,0x69768b,.79));
+ const disposeStudio=studioLight(renderer,scene,light,rim);
+ if(renderer.isWebGLRenderer){
+  light.castShadow=true;
+  light.shadow.mapSize.set(2048,2048);
+  Object.assign(light.shadow.camera,{left:-10,right:10,bottom:-10,top:10});
+  light.shadow.camera.updateProjectionMatrix();
+  const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.34}));
+  floor.receiveShadow=true;floor.position.z=-.49;scene.add(floor);
+ }
+ const cleanFinish=finishSurfaces(asset.scene,renderer);
+ const parts=new Map(d.parts.map(p=>[p.id,asset.scene.getObjectByName(p.node)]));
+ const entries=new Map(),ray=new T.Raycaster(),ndc=new T.Vector2();
+ const base=new T.Group();scene.add(base);base.rotation.y=Math.PI;
+ for(const id of plan.base)base.add(parts.get(id));
+ // Center each pivot for turning on the mat. Keep its absolute rest coordinates
+ // separately, including true depth, so the final fit restores every transform.
+ for(const [i,p] of plan.pieces.entries()){
+  const pivot=new T.Group(),rig=new T.Group();
+  scene.add(pivot);pivot.add(rig);rig.rotation.y=Math.PI;
+  for(const id of p.members)rig.add(parts.get(id));
+  const box=new T.Box3().setFromObject(rig),home=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+  rig.position.sub(home);
+  const slot=document.createElement("button");
+  slot.className="work-slot";slot.dataset.piece=p.id;slot.title=p.name;
+  slot.innerHTML="<span>"+esc(p.label)+"</span>";
+  $b(".work-slots").append(slot);
+  const item={...p,i,pivot,home,size,slot};
+  entries.set(p.id,item);
+  slot.onclick=()=>select(item);
+  pivot.traverse(m=>{if(m.isMesh)m.userData.handle=p.id});
+ }
+ base.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
+ for(const item of entries.values())item.pivot.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
+ let selected=null,drag=null,layout,w,h,scale,zoom=1,panX=0,panY=0,frame=0,last=performance.now(),confirmUntil=0;
+ const detached=item=>!state.attached(item.id);
+ const world=(x,y)=>[(x-w/2)/scale+camera.position.x,(h/2-y)/scale+camera.position.y];
+ const point=e=>{const r=canvas.getBoundingClientRect();return world(e.clientX-r.left,e.clientY-r.top)};
+ const place=(el,x,y,a,b)=>Object.assign(el.style,{left:(w/2+(x-camera.position.x)*scale)+"px",top:(h/2-(y-camera.position.y)*scale)+"px",width:a*scale+"px",height:b*scale+"px"});
+ const hint=()=>guided?entries.get(state.next()[0]?.id):null;
+ function pose(item){
+  const {pivot,home,size,id,slot}=item,s=layout.slots[item.i],xy=state.loose.get(id);
+  const picked=drag?.item===item&&drag.moved,loose=detached(item);
+  const inTray=loose&&!xy&&!picked;
+  const factor=inTray?Math.min(3.2,(s.w-.23)/size.x,(s.h-.56)/size.y):1;
+  pivot.scale.setScalar(factor);
+  pivot.rotation.set(inTray?.15:0,inTray?-.11:0,(state.turns.get(id)||0)*Math.PI/2,"ZXY");
+  if(picked)pivot.position.set(drag.x,drag.y,1.1);
+  else if(!loose)pivot.position.copy(home);
+  else pivot.position.set(xy?.[0]??s.x,xy?.[1]??s.y+.095,-.45+size.z*factor*.5+(inTray?.115:0));
+  slot.classList.toggle("occupied",inTray);
+  slot.classList.toggle("select",selected===item);
+  slot.classList.toggle("suggest",hint()===item);
+  slot.tabIndex=inTray||(!assembly&&!loose)?0:-1;
+ }
+ function draw(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera)});
+ }
+ function align(){
+  const item=hint(),show=guided&&item;
+  target.hidden=!show;tag.hidden=!selected||!!drag?.moved;
+  if(show){
+   const h=selected&&state.next().some(p=>p.id===selected.id)?selected:item;
+   place(target,h.home.x,h.home.y,Math.max(h.size.x+.07,.33),Math.max(h.size.y+.07,.33));
+   target.classList.toggle("extract",!assembly);
+  }
+  if(!tag.hidden){
+   const v=selected.pivot.position;
+   place(tag,v.x,v.y,Math.max(.35,selected.size.x*selected.pivot.scale.x+.09),Math.max(.35,selected.size.y*selected.pivot.scale.y+.09));
+  }
+ }
+ function updateCamera(){
+  scale=w/layout.width*zoom;
+  panX=clamp(panX,-layout.width/2+w/scale/2,layout.width/2-w/scale/2);
+  panY=clamp(panY,-layout.height/2+h/scale/2,layout.height/2-h/scale/2);
+  camera.position.set(panX,panY+layout.shift,22);
+  Object.assign(camera,{left:-w/scale/2,right:w/scale/2,top:h/scale/2,bottom:-h/scale/2});
+  camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  mat.style.backgroundSize=[scale/4,scale/4,scale,scale].map(v=>v+"px "+v+"px").join(",");
+  mat.style.backgroundPosition=(w/2-camera.position.x*scale)+"px "+(h/2+camera.position.y*scale)+"px";
+  $b("#zoom-reset").textContent=Math.round(100*zoom)+"%";
+  for(const item of entries.values()){
+   const s=layout.slots[item.i];
+   place(item.slot,s.x,s.y,s.w-.075,s.h-.085);pose(item);
+  }
+  align();draw();
+ }
+ function resize(){
+  w=Math.max(2,mat.clientWidth);h=Math.max(2,mat.clientHeight);
+  layout=layoutFor(entries.size,w/h);
+  renderer.setSize(w,h,false);updateCamera();
+ }
+
+ function save(report=false){
+  try{localStorage.setItem(storage,JSON.stringify(state.snapshot()))}catch{storageError=true}
+  if(report)onProgress(direction,state.completed);
+ }
+ function tick(){
+  const now=performance.now();
+  if(!document.hidden)state.tick(Math.min(2,(now-last)/1000));
+  last=now;$b("time").textContent=clock(state.elapsed);
+ }
+ function info(message=""){
+  const next=state.next(),id=next[0]?.id,n=state.done.size,finished=!id;
+  $b("#total-work").textContent=n+" / "+entries.size;
+  $b("#errors").textContent="Ошибки · "+state.mistakes;
+  $b(".work-track i").style.width=(n*100/entries.size)+"%";
+  $b("#objective").textContent=finished?(assembly?"Консоль собрана":"Разборка завершена"):
+    guided?next[0].action+(next.length>1?" · осталось "+next.length:""):(assembly?"Соберите консоль по памяти":"Разберите консоль по памяти");
+  feedback.textContent=finished?"Время "+clock(state.elapsed)+" · ошибок "+state.mistakes+". "+(guided?"Попробуйте пройти без подсказок.":"Тренировка завершена."):
+   message||(guided?(assembly?"Установите «"+hint().name+"» в пунктирный контур.":"Переместите «"+hint().name+"» в свободную ячейку."):"Выберите деталь и перетащите её на место.");
+  feedback.classList.toggle("incorrect",Object.values(messages).slice(0,3).includes(message));
+  $b("#piece-name").textContent=selected?selected.name+(selected.members.length>1?" · в модуле "+selected.members.length+" узлов":"")+
+   (state.turns.get(selected.id)?" · "+state.turns.get(selected.id)*90+"°":""):storageError?"Локальное сохранение недоступно":"Вид сзади · "+d.parts.length+" узла · "+entries.size+" модулей";
+  $b("#rotate-piece").disabled=!selected||!detached(selected);
+  $b("#rack").disabled=!selected||!detached(selected)||!state.loose.has(selected.id);
+  $b("#undo-work").disabled=!n;
+  for(const item of entries.values())pose(item);
+  align();draw();
+ }
+ function select(item,message){
+  selected=item;info(message);
+ }
+ function hitTray(x,y){
+  return [...entries.values()].find(item=>{
+   const s=layout.slots[item.i];return Math.abs(x-s.x)<s.w/2&&Math.abs(y-s.y)<s.h/2;
+  });
+ }
+ function findAt(x,y){
+  const cell=hitTray(x,y);
+  if(cell&&detached(cell)&&!state.loose.has(cell.id))return cell;
+  // Rings, membranes and wires can have empty space at the centre of
+  // their bounding box. Keep the centre handle usable for these shapes.
+  if(!assembly){
+   const near=state.next().map(p=>entries.get(p.id)).find(item=>
+    Math.hypot(x-item.home.x,y-item.home.y)<=clamp(11/scale,.11,.24));
+   if(near)return near;
+  }
+  ndc.set((x-camera.position.x)*scale*2/w,(y-camera.position.y)*scale*2/h);
+  ray.setFromCamera(ndc,camera);scene.updateMatrixWorld(true);
+  const hits=ray.intersectObjects([...entries.values()].filter(item=>!assembly||detached(item)).map(item=>item.pivot),true);
+  if(hits.length){
+   // The front glass is seen through the display from this side. Let the
+   // learner lift a layer underneath by its exposed edge or highlighted area.
+   if(!assembly){
+    const active=state.next().find(p=>hits.some(hit=>hit.object.userData.handle===p.id));
+    if(active)return entries.get(active.id);
+   }
+   return entries.get(hits[0].object.userData.handle);
+  }
+  if(!assembly){
+   return [...entries.values()].find(item=>state.attached(item.id)&&
+    Math.hypot(x-item.home.x,y-item.home.y)<Math.max(.13,8/scale));
+  }
+ }
+ const inBody=(x,y)=>Math.abs(x)<3.92&&Math.abs(y)<1.9;
+ function drop(item,x,y){
+  const tray=hitTray(x,y),body=inBody(x,y),{id,home,size}=item;
+  const tolerance=clamp(Math.min(size.x,size.y)*.28,.145,.55);
+  const hit=assembly?Math.hypot(x-home.x,y-home.y)<=Math.max(tolerance,Math.min(.24,9/scale)):!body;
+  // Empty slots are a sorting aid, not a way to make small parts unreachable.
+  const area=body?"body":(tray&&(!detached(item)||tray===item))?"tray":"mat";
+  const result=state.drop(id,area,hit,[clamp(x,-layout.width/2+.24,layout.width/2-.24),clamp(y,layout.shift-layout.height/2+.24,layout.shift+layout.height/2-.24)]);
+  if(result==="ok"){
+   tick();save(true);select(null);
+  }else{
+   if(result==="move"&&tray&&detached(tray)&&!state.loose.has(tray.id)){
+    state.loose.delete(id);select(item,"Ячейка занята. Выберите свободное место.");
+   }else select(item,messages[result]);
+   save();
+  }
+ }
+ function cancel(){drag=null;mat.classList.remove("holding");info()}
+ canvas.addEventListener("pointerdown",e=>{
+  if(e.button!==0||drag)return;
+  const [x,y]=point(e),item=findAt(x,y);
+  canvas.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,startX:panX,startY:panY,moved:false};
+  if(item)select(item);
+ });
+ canvas.addEventListener("pointermove",e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.px,dy=e.clientY-drag.py;
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+  drag.moved=true;
+  if(!drag.item){panX=drag.startX-dx/scale;panY=drag.startY+dy/scale;updateCamera();return}
+  [drag.x,drag.y]=point(e);mat.classList.add("holding");
+  pose(drag.item);align();draw();
+ });
+ canvas.addEventListener("pointerup",e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const {moved,item}=drag;drag=null;
+  mat.classList.remove("holding");
+  if((moved&&item)||(!item&&!moved&&selected))drop(item||selected,...point(e));
+  else info();
+ });
+ canvas.addEventListener("pointercancel",cancel);
+ canvas.addEventListener("lostpointercapture",()=>{if(drag)cancel()});
+ function magnify(k,point){
+  if(drag)return;
+  const old=zoom;zoom=k?clamp(zoom*k,1,4):1;
+  if(point){panX+=(point[0]-camera.position.x)*(1-old/zoom);panY+=(point[1]-camera.position.y)*(1-old/zoom)}
+  updateCamera();
+ }
+ canvas.addEventListener("wheel",e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0012),point(e))},{passive:false});
+ $b("#zoom-out").onclick=()=>magnify(.8);
+ $b("#zoom-in").onclick=()=>magnify(1.25);
+ $b("#zoom-reset").onclick=()=>magnify(0);
+ $b("#rotate-piece").onclick=()=>{if(selected){state.rotate(selected.id);save();info()}};
+ $b("#rack").onclick=()=>{if(selected){state.loose.delete(selected.id);save();info()}};
+ $b("#undo-work").onclick=()=>{state.undo();save(true);select(null,"Последнее действие отменено.")};
+ let resetTimeout;
+ $b("#restart-work").onclick=e=>{
+  clearTimeout(resetTimeout);
+  const btn=e.currentTarget;
+  if(performance.now()>confirmUntil&&(state.done.size||state.loose.size||state.mistakes||state.turns.size)){
+   confirmUntil=performance.now()+3600;btn.textContent="Сбросить?";
+   resetTimeout=setTimeout(()=>btn.textContent="Заново",3700);return;
+  }
+  confirmUntil=0;btn.textContent="Заново";drag=null;
+  state=sessionFor(plan);save(true);tick();magnify(0);select(null);
+ };
+ $b("#full-table").onclick=e=>{
+  const active=bench.classList.toggle("full-table");
+  e.currentTarget.setAttribute("aria-pressed",active);
+  e.currentTarget.setAttribute("aria-label",active?"Свернуть стол":"Развернуть стол");
+ };
+ function keys(e){
+  if(e.ctrlKey||e.altKey||e.metaKey||$("dialog[open]")||e.target.matches("input,textarea,select"))return;
+  if(e.code==="KeyR")$b("#rotate-piece").click();
+  if(e.key==="Escape"){
+   if(drag||selected){selected=null;cancel()}
+   else if(bench.classList.contains("full-table"))$b("#full-table").click();
+  }
+ }
+ const observer=new ResizeObserver(resize);observer.observe(mat);
+ resize();info();tick();
+ const ticker=setInterval(tick,1000),persist=()=>save();
+ document.addEventListener("keydown",keys);window.addEventListener("pagehide",persist);
+ return ()=>{
+  save();observer.disconnect();cancelAnimationFrame(frame);clearInterval(ticker);clearTimeout(resetTimeout);
+  document.removeEventListener("keydown",keys);window.removeEventListener("pagehide",persist);
+  scene.traverse(m=>{m.geometry?.dispose();for(const a of [].concat(m.material||[])){a.map?.dispose();a.dispose()}});
+  cleanFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();
+ };
+}

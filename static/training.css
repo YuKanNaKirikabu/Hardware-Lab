@@ -1,0 +1,56 @@
+.workbench{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#191e28;isolation:isolate}
+.work-tools,.work-nav,.work-caption,.work-foot,.work-score,.guide-switch{display:flex;gap:8px;align-items:center}
+.work-tools,.work-caption,.work-foot{padding:10px 15px;justify-content:space-between;flex-wrap:wrap}
+.work-caption{padding-block:12px;background:#1f2530}
+.work-caption strong{font-weight:600;letter-spacing:-.02em}
+.work-caption p{font-size:13px;color:#bcc7d7;line-height:1.45;margin-top:3px}
+.work-caption p.incorrect{color:#ffb493}
+.work-score{font:13px/1.2 Consolas,monospace;color:#c1c8da;gap:16px}
+.work-score b{font-size:17px;color:#94e9d7}
+.workbench .btn,.workbench .iconbtn{font-size:13px;min-height:32px;padding:7px 11px}
+.workbench .icon{width:16px;height:16px}
+.work-nav{gap:4px}
+.guide-switch{font-size:13px;color:#c5ccdc;min-width:145px}
+.guide-switch i{width:31px;height:18px;border-radius:20px;background:#62697a;position:relative}
+.guide-switch i::after{content:"";position:absolute;inset:3px auto auto 3px;width:12px;height:12px;background:white;border-radius:50%}
+.guide-switch[aria-checked=true] i{background:#8262d6}
+.guide-switch[aria-checked=true] i::after{left:16px}
+.work-track{height:3px;background:#343947}
+.work-track i{height:100%;display:block;background:#70d9bf;transition:width .25s}
+.work-mat{position:relative;touch-action:none;user-select:none;container-type:inline-size;overflow:hidden;height:clamp(445px,calc(100dvh - 423px),850px);min-height:36vw;background-color:#253f4c;background-image:linear-gradient(to right,#afdef00e 1px,transparent 1px),linear-gradient(to bottom,#afdef00e 1px,transparent 1px),linear-gradient(to right,#afdef01a 1px,transparent 1px),linear-gradient(to bottom,#afdef01a 1px,transparent 1px)}
+.work-mat:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 40%,#5f92ad29 0%,#15263645 88%);pointer-events:none}
+.work-mat canvas{display:block;position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline-offset:-2px}
+.work-mat.holding canvas{cursor:grabbing}
+.work-slot,.landing,.pick-tag{position:absolute;transform:translate(-50%,-50%);border-radius:7px;border:1px solid #b1dbf035;background:#122d3938}
+.work-slot{font-size:clamp(9px,1.05cqw,14px);padding:0 2px 3px;display:flex;align-items:end;justify-content:center;line-height:1.2;color:#86a8b7;overflow:hidden}
+.work-slot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.work-slot.occupied{background:#0d24305c;color:#deedf4;border-color:#95b9ca56;box-shadow:inset 0 2px 4px #0e223844}
+.work-slot.suggest{border:2px solid #6affdb;background:#10c4a522;color:white}
+.work-slot.select{border-color:#ffe097;background:#eaaa4221}
+.landing,.pick-tag{pointer-events:none;border:2px dashed #73ffdc;box-shadow:0 0 0 1px #0b5b54ac,0 0 16px #36ffce4d,inset 0 0 12px #80ffe240;background:#51ffd127}
+.landing:after{content:"+";display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;font:16px/1 Consolas,monospace;background:#0e6255;color:white;border:1px solid #89ffe4}
+.landing.extract{background:#55fbd412}
+.landing.extract:after{content:"↑"}
+.pick-tag{border:1px solid #ffdc92;box-shadow:none;background:none}
+.work-foot{font-size:13px;color:#d9e0ed}
+#zoom-reset{min-width:58px}
+.table-note{margin-top:10px}
+body:has(.full-table){overflow:hidden}
+.full-table{position:fixed;inset:0;display:flex;flex-direction:column;z-index:24;border-radius:0;overflow:auto}
+.full-table .work-mat{flex:1;min-height:250px;height:auto}
+@media(max-width:1050px){
+ .work-tools{gap:7px}
+ .workbench .btn{padding-inline:7px}
+ .work-slot{font-size:10px}
+ .work-caption{gap:5px}
+ .work-score{font-size:12px}
+}
+@media(max-width:680px){
+ .workbench .btn,.work-tools,.work-caption,.work-foot{font-size:12px;padding:6px 8px}
+ .work-caption p{font-size:12px}
+ .work-mat{min-height:490px;height:66dvh}
+ .work-caption strong{font-size:14px}
+ .work-slot{font-size:clamp(8px,2.4cqw,11px);padding:0 1px 2px}
+ .work-score b{font-size:14px}
+ .guide-switch{min-width:auto;font-size:12px}
+}
