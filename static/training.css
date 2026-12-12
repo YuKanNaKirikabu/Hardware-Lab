@@ -52,5 +52,65 @@ body:has(.full-table){overflow:hidden}
  .work-caption strong{font-size:14px}
  .work-slot{font-size:clamp(8px,2.4cqw,11px);padding:0 1px 2px}
  .work-score b{font-size:14px}
+}
+
+.move-tool{position:absolute;bottom:10px;left:12px;display:flex;gap:3px;z-index:2}
+.move-tool button{display:inline-flex;align-items:center;padding:6px 10px;font-size:12px;font-weight:600;background:#fbfcfce8;color:#383d48;border:1px solid #32394d2b;border-radius:6px}
+.move-tool button:hover{background:#fff}
+.move-tool button[aria-pressed=true]{background:#6845ac;color:white}
+.move-tool .icon{width:15px;height:15px}
+.stage.can-move canvas{cursor:move}
+.case-head,.net-tools{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.case-head label,.verdict label{display:grid;gap:6px;min-width:0;color:#bdc4d2;font-size:13px}
+.case-head select,.verdict select{width:100%;min-width:0;padding:9px 10px;min-height:39px;border-radius:8px;border:1px solid #424856;background:#202632;color:#f1eef8;text-overflow:ellipsis}
+.case-head label{width:min(100%,360px)}
+.case-head .btn[aria-pressed=true]{color:#e2d6ff;background:#3a3250;border-color:#8572aa}
+.case-grid,.net-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.case-grid{grid-template-columns:minmax(0,4fr) minmax(0,5fr)}
+.case-grid .panel,.net-grid .viewport-panel{margin:0;min-width:0}
+.case-grid .stage{height:clamp(224px,22vw,430px)}
+#symptom{font-size:clamp(19px,1.66vw,26px);letter-spacing:-.028em;line-height:1.28;margin:10px 0 24px}
+#probes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#probes .btn{font-size:13px;padding:8px 11px;text-align:left;min-height:34px}
+#probes .performed{color:#8adbc9;border-color:#3a7a78;opacity:1}
+.performed:before{content:"✓"}
+.log div{border-top:1px solid #363d4a;padding:11px 0}
+.log strong,.log p,.net-list p{font-size:14px;line-height:1.46}
+.log p,.net-list p{color:#bec6d4;margin-top:3px}
+.verdict{padding:16px}
+.verdict form{display:grid;gap:12px}
+.verdict p{font-size:14px}
+#diagnosis:not(:empty){margin:12px 0 0;color:#ffd2af}
+.net-grid .stage,#net-map{height:clamp(305px,29vw,515px)}
+.net-credit,.net-tools{display:flex;align-items:center;font-size:13px;color:#b8c2d0;padding:9px 13px;min-height:60px;margin:0}
+.net-credit{line-height:1.42}
+.layout-pcb{background:#eef0ec}
+.layout-pcb svg{height:100%;width:100%;font-family:Consolas,monospace;font-weight:600}
+[data-chip]{cursor:pointer}
+[data-chip].active rect,[data-chip].active:is(path){fill:#8149ce;stroke:#c3a3f4;stroke-width:.7}
+[data-chip].linked rect{fill:#28756b}
+[data-chip]:hover rect,[data-chip]:focus rect{fill:#c06933}
+.logic-net{display:flex;overflow:auto;gap:9px;align-items:center;padding:14px;background-color:#17212b;background-image:radial-gradient(#75829733 .8px,transparent 1px);background-size:16px 16px}
+.net-lane{display:grid;gap:11px;flex:1;margin:auto;min-width:90px}
+.net-lane:empty{display:none}
+.net-lane div{display:flex;align-items:center;gap:4px}
+.net-lane:last-child div{flex-direction:row-reverse}
+.net-node,.hub{border:1px solid var(--wire,#617889);background:#24303d;color:#e5e9f2;border-radius:7px;padding:10px 6px;line-height:1.35;font-size:clamp(11px,1vw,14px);overflow-wrap:anywhere;flex:1;min-width:60px}
+.net-lane small{color:var(--wire);font-size:11px;line-height:1.5}
+.net-lane small:after{content:"";display:block;width:100%;height:6px;background:var(--wire);clip-path:polygon(0 40%,80% 40%,80% 0,100% 50%,80% 100%,80% 60%,0 60%)}
+.hub{background:#594688;border-color:#b99af8;color:#fff;text-align:center;max-width:29%;font-weight:600}
+#net-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px;margin-top:15px}
+.net-link{display:grid;gap:6px;align-content:start;text-align:left;line-height:1.4;border-radius:8px;background:#1f2631;border:1px solid var(--line);border-left:3px solid var(--wire);padding:11px 13px;font-size:13px}
+.net-link small{color:var(--wire);font-weight:600;font-size:12px}
+.net-link span{color:#bdc5d0}
+.net-link:hover,.net-node:hover{background:#333a4a}
+@media(max-width:850px){
+ .case-grid,.net-grid{grid-template-columns:1fr}
+ .case-head .btn,.net-tools .btn{font-size:13px;padding:6px 9px}
+ .logic-net{padding:6px;gap:3px}
+ .net-lane div{flex-wrap:wrap}
+ .net-lane small{font-size:10px}
+ .case-grid .stage{height:clamp(215px,51vw,350px)}
+ .work-score b{font-size:14px}
  .guide-switch{min-width:auto;font-size:12px}
 }

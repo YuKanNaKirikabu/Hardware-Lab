@@ -104,8 +104,10 @@ STAGES = [
 
 
 def enrich(device):
+    from .lite_cases import scenarios
+
     device.update(
-        seed_version=4, model="/assets/models/nintendo-switch-lite-hdh.glb",
+        faults=scenarios(), seed_version=5, model="/assets/models/nintendo-switch-lite-hdh.glb",
         description="Портативная консоль со встроенным управлением. Снимите крышку, проследите путь тепла от Tegra до радиатора и сравните подключение левого и правого стиков.",
         parts=[dict(id=k, node=k, name=name, description=desc, internal=0<i<29)
                for i,(k,name,desc) in enumerate(COMPONENTS)],

@@ -42,6 +42,7 @@ class Fault(BaseModel):
     followup:str=""
     followup_options:list[str]=Field(default_factory=list)
     verification:str=""
+    readings:dict[str,str]=Field(default_factory=dict)
 
 
 class Question(BaseModel):

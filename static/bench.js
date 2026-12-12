@@ -88,7 +88,8 @@ export async function mountBench(root,d,params,onProgress){
   const inTray=loose&&!xy&&!picked;
   const factor=inTray?Math.min(3.2,(s.w-.23)/size.x,(s.h-.56)/size.y):1;
   pivot.scale.setScalar(factor);
-  pivot.rotation.set(inTray?.15:0,inTray?-.11:0,(state.turns.get(id)||0)*Math.PI/2,"ZXY");
+  const face=inTray&&["leftStick","rightStick","dpad","buttons","keyB","keyX","keyY","menu","screen","touch"].includes(id);
+  pivot.rotation.set(inTray?.19:0,inTray?(face?Math.PI-.13:-.13):0,(state.turns.get(id)||0)*Math.PI/2,"ZXY");
   if(picked)pivot.position.set(drag.x,drag.y,1.1);
   else if(!loose)pivot.position.copy(home);
   else pivot.position.set(xy?.[0]??s.x,xy?.[1]??s.y+.095,-.45+size.z*factor*.5+(inTray?.115:0));
@@ -279,10 +280,10 @@ export async function mountBench(root,d,params,onProgress){
  }
  const observer=new ResizeObserver(resize);observer.observe(mat);
  resize();info();tick();
- const ticker=setInterval(tick,1000),persist=()=>save();
+ const ticker=window.setInterval(tick,1000),persist=()=>save();
  document.addEventListener("keydown",keys);window.addEventListener("pagehide",persist);
  return ()=>{
-  save();observer.disconnect();cancelAnimationFrame(frame);clearInterval(ticker);clearTimeout(resetTimeout);
+  save();observer.disconnect();cancelAnimationFrame(frame);window.clearInterval(ticker);clearTimeout(resetTimeout);
   document.removeEventListener("keydown",keys);window.removeEventListener("pagehide",persist);
   scene.traverse(m=>{m.geometry?.dispose();for(const a of [].concat(m.material||[])){a.map?.dispose();a.dispose()}});
   cleanFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();

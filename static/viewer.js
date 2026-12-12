@@ -140,6 +140,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   for(const [id,n] of nodes){
    const base=home.get(id),removedNow=removed.has(id);
    const target=base.clone().addScaledVector(vectors.get(id),amount+(removedNow?1.65:staged.has(id) ? .65 : 0));
+   if(translations.has(id))target.add(translations.get(id));
    if(animPart===id&&now-animStart<1150){
     const phase=Math.sin(Math.PI*(now-animStart)/1150)**2,profile=d.profile;
     if(id==="tuners"||id==="controls"||id==="selector")n.rotation.z=n.userData.rot.z+phase*.32;
@@ -212,9 +213,48 @@ export async function makeViewer(host,d,onPick,onStatus){
   const rect=canvas.getBoundingClientRect();pointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
  }
  let start=null;
+ // A drag is constrained to the camera-facing plane through the grabbed
+ // surface, with the original contact offset retained. Panning empty space
+ // and orbiting remain available while the move tool is selected.
+ const translations=new Map();
+ let grabbing=null,moveEnabled=false;
+ const hitAt=e=>{
+  pointerPos(e);ray.setFromCamera(pointer,camera);
+  const objects=[];model.traverseVisible(n=>{if(n.isMesh&&n.userData.part)objects.push(n)});
+  return ray.intersectObjects(objects,false)[0];
+ };
+ canvas.addEventListener("pointerdown",e=>{
+  if(!ready||!moveEnabled||e.button!==0||grabbing||!e.isPrimary)return;
+  const hit=hitAt(e);if(!hit)return;
+  e.stopImmediatePropagation();canvas.setPointerCapture(e.pointerId);
+  const id=hit.object.userData.part,n=nodes.get(id);
+  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),hit.point);
+  camGoal=targetGoal=null;start=null;
+  grabbing={pointer:e.pointerId,id,n,plane,point:n.parent.worldToLocal(hit.point.clone()),original:translations.get(id)?.clone()||new THREE.Vector3()};
+  onPick(id);
+ },true);
+ canvas.addEventListener("pointermove",e=>{
+  if(grabbing?.pointer!==e.pointerId||!grabbing)return;
+  const {id,n,point,original,plane}=grabbing;
+  pointerPos(e);ray.setFromCamera(pointer,camera);
+  const now=ray.ray.intersectPlane(plane,new THREE.Vector3());
+  if(now){
+   const delta=n.parent.worldToLocal(now).sub(point).add(original).clampLength(0,3*radius);
+   translations.set(id,delta);preset=null;
+   n.position.copy(home.get(id)).addScaledVector(vectors.get(id),amount).add(delta);
+   wake();
+  }
+ });
+ function release(e){
+  if(!grabbing||e&&e.pointerId!==grabbing.pointer)return;
+  const id=grabbing.pointer;grabbing=null;
+  if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
+ }
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,release,true);
+ function clearMoves(){release();translations.clear();wake()}
  canvas.addEventListener("pointerdown",e=>{start=[e.clientX,e.clientY]});
  canvas.addEventListener("pointerup",e=>{if(!ready||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;start=null;pointerPos(e);ray.setFromCamera(pointer,camera);
-  const objects=[];model.traverseVisible(n=>{if(n.isMesh)objects.push(n)});for(const h of ray.intersectObjects(objects,false)){if(h.object.userData.part){onPick(h.object.userData.part);break}}
+  const hit=hitAt(e);if(hit)onPick(hit.object.userData.part);
  });
  canvas.addEventListener("keydown",e=>{if(e.key==="Home"){setView();e.preventDefault()}});
  function clear(){
@@ -279,11 +319,12 @@ export async function makeViewer(host,d,onPick,onStatus){
   for(const line of links.children)line.visible=activeConn===""||Number(activeConn)===line.userData.index;
   paint();wake()
  }
- return {dispose:clear,state,setView,zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
+ return {dispose:clear,state,setView,clearMoves,move(enable){moveEnabled=enable;if(!enable)release()},zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
  focus(id){
   const n=nodes.get(id);if(!n)return;preset=null;
   const box=new THREE.Box3().setFromObject(n);
   const p=box.getCenter(new THREE.Vector3()).add(home.get(id)).addScaledVector(vectors.get(id),amount).sub(n.position);
+  if(translations.has(id))p.add(translations.get(id));
   const extent=box.getBoundingSphere(new THREE.Sphere()).radius;
   const distance=Math.max(.68,extent*(solo?1.06:1.55)/(Math.sin(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)));
   const dir=camGoal?camGoal.clone().sub(targetGoal):camera.position.clone().sub(controls.target);

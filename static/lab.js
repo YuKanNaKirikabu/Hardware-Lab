@@ -1,6 +1,6 @@
 import {$,$$,ctx,esc,icon,api,cat,option,modal,tile,toast,modesLink,isFav} from "./common.js";
 
-const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатория"],steps:["layers","Разборка и сборка"],faults:["tools","Диагностика"],care:["book","Уход"],quiz:["quiz","Тест"]};
+const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатория"],circuit:["chip","Схема"],steps:["layers","Разборка и сборка"],faults:["tools","Диагностика"],care:["book","Уход"],quiz:["quiz","Тест"]};
 const views={outside:"Внешний вид",inside:"Изнутри",exploded:"Разнесённый вид",connections:"Соединения",faults:"Неисправности"};
 const titleOf=(d,id)=>d.parts.find(p=>p.id===id)?.name||id;
 export function openLab(main,d,requested,params){
@@ -20,7 +20,7 @@ export function openLab(main,d,requested,params){
   else{mode=d.parts.find(p=>p.id===id)?.internal?"inside":"outside";amount=0;$("#angle").value="iso"}
  }
  function switchMode(next){
-  stopAuto();solo="";mode=next;
+  stopAuto();view?.clearMoves();solo="";mode=next;
   amount=({outside:0,inside:precise?0:.30,board:0,exploded:.90,connections:precise?.24:.68,faults:precise?.38:.68})[mode]??0;
   if(precise){hidden.clear();chosen="";$("#angle").value="iso";inspector()}
   if(mode==="connections"&&precise&&conn===""){conn="0";$("#connection").value=conn}
@@ -120,11 +120,21 @@ export function openLab(main,d,requested,params){
  function toolbar(){
   const controls=$("#vcontrols");if(!controls)return;
   controls.innerHTML='<div class="v-toolbar"><select id="vmode" aria-label="Режим модели">'+Object.entries(labels).filter(([k])=>k!=="connections"||d.connections.length).map(([k,l])=>option(k,l,mode)).join("")+'</select><select id="angle" aria-label="Ракурс">'+[["iso","Авторакурс"],["front","Спереди"],["back","Сзади"],["side","Сбоку"],["top","Сверху"]].map(([k,l])=>option(k,l,"iso")).join("")+'</select><button class="iconbtn" id="minus" aria-label="Отдалить">−</button><button class="iconbtn" id="plus" aria-label="Приблизить">+</button><button class="iconbtn" id="vreset" aria-label="Сбросить вид">'+icon("reset")+'</button></div><div class="spread-row"><label for="spread">Разнос деталей</label><input id="spread" type="range" min="0" max="100" value="0"><button class="iconbtn" id="auto" title="Анимация разборки и сборки" aria-label="Анимация разборки и сборки" aria-pressed="false">'+icon("play")+'</button></div><label id="connrow" hidden>Цепь<select id="connection">'+option("","Все связи","")+d.connections.map((c,i)=>option(String(i),c.kind+" · "+titleOf(d,c.a)+" → "+titleOf(d,c.b),"")).join("")+'</select></label><label id="faultrow" hidden>Неисправность<select id="vfault">'+d.faults.map((f,i)=>option(String(i),f.title,String(faultIndex))).join("")+'</select></label><p class="hint" id="link-note"></p>';
+  if(tab==="viewer"){
+   const stage=$("#stage");
+   stage.insertAdjacentHTML("beforeend",'<div class="move-tool"><button aria-pressed="false" id="move-part">Перемещать</button><button id="clear-moves" title="Вернуть детали на места" aria-label="Вернуть детали на места">'+icon("reset")+'</button></div>');
+   $("#move-part").onclick=e=>{
+    const active=e.currentTarget.getAttribute("aria-pressed")!=="true";
+    stopAuto();view?.move(active);e.currentTarget.setAttribute("aria-pressed",active);
+    stage.classList.toggle("can-move",active);
+   };
+   $("#clear-moves").onclick=()=>{view?.clearMoves();view?.setView($("#angle").value)};
+  }
   $("#vmode").onchange=e=>switchMode(e.target.value);
   for(const b of $$("[data-preset]",main))b.onclick=()=>switchMode(b.dataset.preset);
   $("#angle").onchange=e=>view?.setView(e.target.value);
   $("#minus").onclick=()=>view?.zoom(1.20);$("#plus").onclick=()=>view?.zoom(.83);
-  $("#vreset").onclick=()=>{stopAuto();hidden.clear();chosen="";solo="";search="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";syncToolbar();inspector();sync();view?.setView()};
+  $("#vreset").onclick=()=>{stopAuto();view?.clearMoves();hidden.clear();chosen="";solo="";search="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";syncToolbar();inspector();sync();view?.setView()};
   $("#spread").oninput=e=>{stopAuto();amount=Number(e.target.value)/100;if(precise&&tab==="viewer"){solo="";mode=amount?"exploded":"inside"}
    else if(mode==="outside"&&amount)mode="exploded";else if(mode==="exploded"&&!amount)mode="outside";syncToolbar();sync()};
   $("#auto").onclick=()=>{if(auto){stopAuto();return}mode="exploded";const started=performance.now();$("#auto").setAttribute("aria-pressed","true");solo="";auto=setInterval(()=>{const t=(performance.now()-started)/(precise?5200:3200);if(t>=1){stopAuto();amount=0;mode=precise?"inside":"outside"}else amount=(1-Math.cos(t*2*Math.PI))/2;syncToolbar();sync()},30)};
@@ -254,6 +264,9 @@ export function openLab(main,d,requested,params){
    .catch(e=>{if(alive)body.innerHTML='<section class="panel"><h2>Не удалось открыть стенд</h2><p>'+esc(e.message)+'</p><a class="btn" href="'+goTab("viewer")+'">К модели</a></section>'});
   return ()=>{alive=false;dispose?.()};
  }
+ if(tab==="circuit")return exercise(import("./circuit.js").then(m=>m.mountCircuit));
+ if(tab==="faults"&&precise&&d.faults.every(f=>Object.keys(f.readings||{}).length>=2))
+  return exercise(import("./cases.js").then(m=>m.mountCases));
  if(tab==="steps"&&precise&&params.get("mode")!=="demo")
   return exercise(import("./bench.js").then(m=>m.mountBench));
  if(tab==="overview"){
@@ -275,7 +288,7 @@ export function openLab(main,d,requested,params){
   };
   if(tab==="viewer"&&d.parts.some(p=>p.id===params.get("part")))choose(params.get("part"));
   if(tab==="steps")setSteps();if(tab==="faults")faultBox();if(tab==="quiz")quizBox();
-  const host=$("#stage");import("./viewer.js").then(m=>alive?m.makeViewer(host,d,id=>choose(id,true),s=>{const el=$("#renderstate",host);if(el)el.textContent=s}):null).then(v=>{if(!alive){v?.dispose();return}view=v;sync();if($("#angle")?.value==="back")view?.setView("back",true)}).catch(e=>{if(alive){$("#renderstate",host).textContent="Предпросмотр модели";host.insertAdjacentHTML("beforeend",'<img class="stage-poster" src="'+esc(d.cover)+'" alt="'+esc(d.title)+'"><p class="stage-error">'+esc(e.message)+'</p>')}});
+  const host=$("#stage");import("./viewer.js").then(m=>alive?m.makeViewer(host,d,id=>choose(id,true),s=>{const el=$("#renderstate",host);if(el)el.textContent=s}):null).then(v=>{if(!alive){v?.dispose();return}view=v;view?.move($("#move-part")?.getAttribute("aria-pressed")==="true");sync();if($("#angle")?.value==="back")view?.setView("back",true)}).catch(e=>{if(alive){$("#renderstate",host).textContent="Предпросмотр модели";host.insertAdjacentHTML("beforeend",'<img class="stage-poster" src="'+esc(d.cover)+'" alt="'+esc(d.title)+'"><p class="stage-error">'+esc(e.message)+'</p>')}});
  }
  const escapeStage=e=>{if(e.key==="Escape"&&$(".lab-grid.expanded",body))$("#enlarge-stage").click()};
  document.addEventListener("keydown",escapeStage);

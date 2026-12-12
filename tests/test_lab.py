@@ -1,6 +1,8 @@
 import json
 import os
 import struct
+import shutil
+import subprocess
 import tempfile
 import unittest
 from collections import Counter
@@ -152,6 +154,22 @@ class HardwareLabTests(unittest.TestCase):
             other.post("/api/register", json={"username": "student-two", "password": "testing-only-456"})
             self.assertFalse(any(other.get("/api/profile").json().values()))
 
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста интерактивного стола")
+    def test_practice(self):
+        lite = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
+        subprocess.run(["node", str(ROOT / "tests" / "practice.mjs")],
+                       input=json.dumps(lite).encode(), check=True, timeout=60)
+
+    def test_lite_diagnosis(self):
+        d = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
+        self.assertEqual(len(d["faults"]), 14)
+        self.assertEqual(len({case["part"] for case in d["faults"]}), 14)
+        for case in d["faults"]:
+            self.assertGreaterEqual(len(case["readings"]), 4)
+            self.assertTrue(all(case["readings"].values()))
+            self.assertNotIn(case["action"], case["alternatives"])
+            self.assertTrue(case["followup"] and case["verification"])
+
     def test_two_stage_repair(self):
         with TestClient(self.server.app) as c:
             c.post("/api/register", json={"username": "repair-student", "password": "testing-only-789"})
@@ -174,7 +192,7 @@ class HardwareLabTests(unittest.TestCase):
                     self.assertTrue(final["correct"] and final["complete"])
                     count += 1
                     self.assertEqual(len(c.get("/api/profile").json()["attempts"]), count)
-            self.assertEqual(count, 3)
+            self.assertEqual(count, 17)
 
     def test_editor_upload_and_revision(self):
         server = self.server
