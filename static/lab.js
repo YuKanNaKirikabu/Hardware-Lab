@@ -167,10 +167,11 @@ export function openLab(main,d,requested,params){
   const strip=document.createElement("div");
   strip.className="filmstrip";
   strip.innerHTML=pictures.map((item,i)=>'<button aria-pressed="'+(i===0)+'"><img src="'+esc(item.url)+'" alt="">'+esc(item.name)+'</button>').join("");
-  $("button",strip).forEach((btn,i)=>btn.onclick=()=>{
+  const thumbnails=$$("button",strip);
+  thumbnails.forEach((btn,i)=>btn.onclick=()=>{
     image.src=i?pictures[i].url:currentCover();
     image.alt=d.title+" · "+pictures[i].name;
-    $("button",strip).forEach(item=>item.setAttribute("aria-pressed",item===btn))
+    thumbnails.forEach(item=>item.setAttribute("aria-pressed",item===btn))
   });
   photo.after(strip)
  }
@@ -182,9 +183,9 @@ export function openLab(main,d,requested,params){
   if(photo){
    photo.src=currentCover();photo.alt=d.title+" · "+btn.title;
    const thumb=$(".filmstrip img");
-   if(thumb){thumb.src=currentCover();$(".filmstrip button").forEach((item,i)=>item.setAttribute("aria-pressed",i===0))}
+   if(thumb){thumb.src=currentCover();$$(".filmstrip button").forEach((item,i)=>item.setAttribute("aria-pressed",i===0))}
   }
-  $("[data-color]",box).forEach(b=>b.setAttribute("aria-pressed",b.dataset.color===color))});
+  $$("[data-color]",box).forEach(b=>b.setAttribute("aria-pressed",b.dataset.color===color))});
   if($("#sample",box)){$("#sample").onchange=e=>{audioIndex=Number(e.target.value);view?.animate(d.profile==="guitar"?"selector":d.profile==="switch"?"stem":"caps");playAudio()};$("#listen").onclick=playAudio}
   if($("#vol",box)){$("#vol").oninput=e=>{volume=e.target.value/100;if(player)player.volume=volume};$("#tone").oninput=e=>{tone=e.target.value/100;if(player?.labFilter)player.labFilter.frequency.value=400+tone*10500}}
  }
