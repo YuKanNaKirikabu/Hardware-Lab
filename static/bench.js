@@ -3,25 +3,31 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {createRenderer,sceneSource} from "./viewer.js";
 import {studioLight,finishSurfaces} from "./studio.js";
 import {planFor,sessionFor,layoutFor} from "./practice.js";
+import {servicePlan,serviceSession} from "./service.js";
+import {serviceControls} from "./service-ui.js";
 import {$,$$,ctx,esc,icon,modesLink} from "./common.js";
 
 const clamp=T.MathUtils.clamp;
 const clock=s=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,"0")).join(":");
 const messages={
+ locked:"Деталь удерживается креплением. Сначала завершите операцию.",
  order:"Сейчас этот модуль нельзя переместить. Проверьте порядок слоёв.",
  rotation:"Разверните деталь. Ориентация не совпадает с посадочным местом.",
  position:"Контуры не совпали. Проверьте сторону и центр детали.",
  move:"Деталь оставлена на коврике.",return:"Деталь в своей ячейке."
 };
 export async function mountBench(root,d,params,onProgress){
- const assembly=params.get("direction")!=="disassembly",guided=params.get("guide")!=="off";
+ const guided=params.get("guide")!=="off",service=params.get("mode")==="service";
+ const repair=service&&d.parts.some(p=>p.id!=="frame"&&p.id===params.get("repair"))?params.get("repair"):"";
+ let assembly=!repair&&params.get("direction")!=="disassembly";
  const direction=assembly?"assembly":"disassembly",plan=planFor(d,assembly);
- const storage=["hw.table.2",ctx.user?.key||ctx.user?.name||ctx.user?.username||"guest",d.slug,d.revision,d.seed_version,direction,guided].join("/");
+ const course=service?servicePlan(plan,assembly,repair):null;
+ const storage=[service?"hw.service.1."+(course.repair?.id||""):"hw.table.2",ctx.user?.key||ctx.user?.name||ctx.user?.username||"guest",d.slug,d.revision,d.seed_version,direction,guided].join("/");
  let saved,storageError=false;
  try{
   saved=JSON.parse(localStorage.getItem(storage));
   // The graph was expanded in v6. The layout and practice stages did not change.
-  if(!saved&&d.seed_version===6){
+  if(!service&&!saved&&d.seed_version===6){
    for(const v of [5,4]){
     saved=JSON.parse(localStorage.getItem(storage.replace("/6/"+direction+"/","/"+v+"/"+direction+"/")));
     if(saved)break;
@@ -29,7 +35,7 @@ export async function mountBench(root,d,params,onProgress){
   }
  }catch{storageError=true}
  function fresh(data){
-  const practice=sessionFor(plan,data);
+  const practice=service?serviceSession(course,data):sessionFor(plan,data);
   if(assembly&&!guided&&!data){
    // Only asymmetric modules start turned. Avoid invisible orientation
    // constraints on round caps or unmarked symmetrical pads.
@@ -39,18 +45,22 @@ export async function mountBench(root,d,params,onProgress){
   }
   return practice;
  }
- let state=fresh(saved),started=state.done.size>0||state.elapsed>0;
+ let state=fresh(saved),started=(service?state.moves:state.done.size)>0||state.elapsed>0;
+ let mountedService;
  const url=modesLink(d.slug,"steps")+"?direction=";
- const link=(dir,title)=>'<a class="btn '+(direction===dir?"primary":"")+'" href="'+url+dir+(guided?"":"&guide=off")+'">'+title+'</a>';
+ const mode=service?"&mode=service":"",hintMode=guided?"":"&guide=off";
+ const repairParam=repair?"&repair="+encodeURIComponent(repair):"";
+ const link=(dir,title)=>'<a class="btn '+(!repair&&direction===dir?"primary":"")+'" href="'+url+dir+mode+hintMode+'">'+title+'</a>';
  root.innerHTML='<section class="workbench"><div class="work-tools"><div class="work-nav">'+link("assembly","Сборка")+link("disassembly","Разборка")+
+  '<a class="btn fastener-toggle" aria-pressed="'+service+'" title="Включить или отключить работу с крепежом и шлейфами" href="'+url+direction+hintMode+(service?"":"&mode=service")+'">'+(service?"✓ ":"")+'Крепёж</a>'+
   '<a class="btn" href="'+url+direction+'&mode=demo">Показ</a></div>'+
-  '<a class="guide-switch" role="switch" aria-checked="'+guided+'" href="'+url+direction+'&guide='+(guided?"off":"on")+'"><i></i>'+(guided?"С подсказками":"Без подсказок")+'</a>'+
+  '<a class="guide-switch" role="switch" aria-checked="'+guided+'" href="'+url+direction+mode+repairParam+'&guide='+(guided?"off":"on")+'"><i></i>'+(guided?"С подсказками":"Без подсказок")+'</a>'+
   '<div class="work-nav"><button id="rotate-piece" class="btn" title="Повернуть деталь (R)">↻ 90°</button><button id="undo-work" class="btn">Отменить</button>'+
   '<button class="btn" id="restart-work">Заново</button><button class="iconbtn" id="full-table" aria-label="Развернуть стол" aria-pressed="false">'+icon("focus")+'</button></div></div>'+
   '<div class="work-track"><i style="width:0"></i></div><div class="work-caption"><div><strong id="objective"></strong><p id="feedback" aria-live="polite">Загрузка деталей…</p></div><div class="work-score"><b id="total-work"></b><span id="errors"></span><time></time></div></div>'+
   '<div class="work-mat"><div class="work-slots"></div><canvas aria-label="Стол сборки, вид со стороны задней крышки"></canvas><div class="landing" hidden></div><div class="pick-tag" hidden></div></div>'+
   '<div class="work-foot"><span id="piece-name"></span><div class="work-nav"><button class="btn" id="rack">В ячейку</button><button class="btn" id="zoom-out" aria-label="Отдалить">−</button><button class="btn" id="zoom-reset">100%</button><button class="btn" id="zoom-in" aria-label="Приблизить">+</button></div></div></section>'+
-  '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. Колесо меняет масштаб, пустое место сдвигает стол. Ракурс со стороны крышки. Микросхемы и крепёж остаются на своих модулях. У каждого режима своя тренировка в этом браузере.</p>';
+  '<p class="hint table-note">Перетащите модуль или нажмите на него и укажите место. Колесо меняет масштаб, пустое место сдвигает стол. Ракурс со стороны крышки. '+(service?'Метки открывают крепления. В лотке доступны снятые винты и статистика ошибок. Места установки и последовательность учебные.':'Включите «Крепёж», чтобы потренироваться с отвёртками и разъёмами.')+' У каждого режима своя тренировка в этом браузере.</p>';
  const $b=sel=>$(sel,root),bench=$b(".workbench"),mat=$b(".work-mat"),canvas=$b("canvas");
  const feedback=$b("#feedback"),target=$b(".landing"),tag=$b(".pick-tag");
  const source=await sceneSource(d.model);
@@ -124,6 +134,7 @@ export async function mountBench(root,d,params,onProgress){
   if(!frame)frame=requestAnimationFrame(()=>{frame=0;renderer.render(scene,camera)});
  }
  function align(){
+  mountedService?.align();
   const item=hint(),show=guided&&item;
   target.hidden=!show;tag.hidden=!selected||!!drag?.moved;
   if(show){
@@ -158,9 +169,12 @@ export async function mountBench(root,d,params,onProgress){
   renderer.setSize(w,h,false);updateCamera();
  }
 
+ let lastStage=state.completed;
  function save(report=false){
   try{localStorage.setItem(storage,JSON.stringify(state.snapshot()))}catch{storageError=true}
-  if(report)onProgress(direction,state.completed);
+  if(report&&!repair&&(!service||lastStage!==state.completed)){
+   lastStage=state.completed;onProgress(direction,lastStage);
+  }
  }
  function tick(){
   const now=performance.now();
@@ -168,20 +182,24 @@ export async function mountBench(root,d,params,onProgress){
   last=now;$b("time").textContent=clock(state.elapsed);
  }
  function info(message=""){
-  const next=state.next(),id=next[0]?.id,n=state.done.size,finished=!id;
-  $b("#total-work").textContent=n+" / "+entries.size;
+  if(service)assembly=state.assembly;
+  const next=state.next(),id=next[0]?.id,n=service?state.moves:state.done.size;
+  const total=service?course.total:entries.size,finished=n===total;
+  const instruction=mountedService?.caption();
+  $b("#total-work").textContent=n+" / "+total;
   $b("#errors").textContent="Ошибки · "+state.mistakes;
-  $b(".work-track i").style.width=(n*100/entries.size)+"%";
-  $b("#objective").textContent=finished?(assembly?"Консоль собрана":"Разборка завершена"):
+  $b(".work-track i").style.width=(n*100/total)+"%";
+  $b("#objective").textContent=instruction?instruction.heading:finished?(assembly?"Консоль собрана":"Разборка завершена"):
     guided?next[0].action+(next.length>1?" · осталось "+next.length:""):(assembly?"Соберите консоль по памяти":"Разберите консоль по памяти");
   feedback.textContent=finished?"Время "+clock(state.elapsed)+" · ошибок "+state.mistakes+". "+(guided?"Попробуйте пройти без подсказок.":"Тренировка завершена."):
-   message||(guided?(assembly?"Установите «"+hint().name+"» в пунктирный контур.":"Переместите «"+hint().name+"» в свободную ячейку."):(assembly?"Некоторые модули повёрнуты. Клавиша R меняет ориентацию.":"Переместите детали с корпуса на коврик."));
-  feedback.classList.toggle("incorrect",Object.values(messages).slice(0,3).includes(message));
+   message||instruction?.note||(guided?(assembly?"Установите «"+hint().name+"» в пунктирный контур.":"Переместите «"+hint().name+"» в свободную ячейку."):(assembly?"Некоторые модули повёрнуты. Клавиша R меняет ориентацию.":"Переместите детали с корпуса на коврик."));
+  feedback.classList.toggle("incorrect",Object.values(messages).slice(0,4).includes(message));
   $b("#piece-name").textContent=selected?selected.name+(selected.members.length>1?" · в модуле "+selected.members.length+" узлов":"")+
-   (state.turns.get(selected.id)?" · "+state.turns.get(selected.id)*90+"°":""):storageError?"Локальное сохранение недоступно":"Вид сзади · "+d.parts.length+" узла · "+entries.size+" модулей";
+   (state.turns.get(selected.id)?" · "+state.turns.get(selected.id)*90+"°":""):storageError?"Локальное сохранение недоступно":service?"":"Вид сзади · "+d.parts.length+" узла · "+entries.size+" модулей";
   $b("#rotate-piece").disabled=!selected||!detached(selected);
   $b("#rack").disabled=!selected||!detached(selected)||!state.loose.has(selected.id);
   $b("#undo-work").disabled=!n;
+  mountedService?.update();
   for(const item of entries.values())pose(item);
   align();draw();
  }
@@ -242,6 +260,9 @@ export async function mountBench(root,d,params,onProgress){
   if(e.button!==0||drag)return;
   const [x,y]=point(e),item=findAt(x,y);
   if(item&&!started){started=true;last=performance.now()}
+  if(service&&state.actions.length&&item&&state.attached(item.id)){
+   state.drop(item.id,"tray",true);select(null,messages.locked);save();return;
+  }
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,item,x,y,px:e.clientX,py:e.clientY,startX:panX,startY:panY,moved:false};
   if(item)select(item);
@@ -281,7 +302,7 @@ export async function mountBench(root,d,params,onProgress){
  $b("#restart-work").onclick=e=>{
   clearTimeout(resetTimeout);
   const btn=e.currentTarget;
-  if(performance.now()>confirmUntil&&(state.done.size||state.loose.size||state.mistakes||state.turns.size)){
+  if(performance.now()>confirmUntil&&((service?state.moves:state.done.size)||state.loose.size||state.mistakes||state.turns.size)){
    confirmUntil=performance.now()+3600;btn.textContent="Сбросить?";
    resetTimeout=setTimeout(()=>btn.textContent="Заново",3700);return;
   }
@@ -301,12 +322,19 @@ export async function mountBench(root,d,params,onProgress){
    else if(bench.classList.contains("full-table"))$b("#full-table").click();
   }
  }
+ if(service){
+  bench.classList.add("service-mode");
+  mountedService=serviceControls({bench,entries,d,plan,guided,get:()=>state,place,
+   begin(){if(!started){started=true;last=performance.now()}},
+   changed(report,message){tick();save(report);select(null,message)}
+  });
+ }
  const observer=new ResizeObserver(resize);observer.observe(mat);
  resize();info();tick();
  const ticker=window.setInterval(tick,1000),persist=()=>save();
  document.addEventListener("keydown",keys);window.addEventListener("pagehide",persist);
  return ()=>{
-  save();observer.disconnect();cancelAnimationFrame(frame);window.clearInterval(ticker);clearTimeout(resetTimeout);
+  mountedService?.dispose();save();observer.disconnect();cancelAnimationFrame(frame);window.clearInterval(ticker);clearTimeout(resetTimeout);
   document.removeEventListener("keydown",keys);window.removeEventListener("pagehide",persist);
   scene.traverse(m=>{m.geometry?.dispose();for(const a of [].concat(m.material||[])){a.map?.dispose();a.dispose()}});
   cleanFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();

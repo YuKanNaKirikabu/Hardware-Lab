@@ -68,6 +68,17 @@ class HardwareLabTests(unittest.TestCase):
         nodes = {n["name"]: n for n in scene["nodes"] if "extras" in n}
         self.assertEqual(set(nodes), {n["id"] for n in lite["parts"]})
         self.assertEqual(len(nodes), 42)
+        seats = [m["name"] for m in scene["materials"] if m["name"].startswith("bolt_")]
+        self.assertEqual(len(seats), 48)
+        self.assertEqual(len(set(seats)), 48)
+        for part_id, root in nodes.items():
+            shape = scene["meshes"][scene["nodes"][root["children"][0]]["mesh"]]
+            for primitive in shape["primitives"]:
+                mat = scene["materials"][primitive["material"]]["name"]
+                if mat.startswith("bolt_"):
+                    self.assertTrue(mat.startswith("bolt_" + part_id + "_"))
+                    seats.remove(mat)
+        self.assertFalse(seats)
         linked = {link[k] for link in lite["connections"] for k in ("a", "b")}
         self.assertEqual(set(nodes), linked)
         self.assertGreaterEqual(len(scene["textures"]), 10)

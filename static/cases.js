@@ -72,6 +72,7 @@ export async function mountCases(root,d,params){
    el("#verify").onclick=()=>{
     form.innerHTML='<h3>Неисправность устранена</h3><p>'+esc(result.hint)+'</p><p class="hint">Проверок · '+checked.size+' &nbsp; Ошибок · '+errors+'</p>'+
       '<div class="actions"><button type="button" id="next-case" class="btn primary">Следующая заявка</button>'+
+      '<a class="btn" href="'+modesLink(d.slug,"steps")+'?direction=disassembly&mode=service&repair='+encodeURIComponent(chosen)+'">'+icon("tools")+' Отработать замену</a>'+
       '<a class="btn" href="'+modesLink(d.slug,"circuit")+'?part='+encodeURIComponent(chosen)+'">'+icon("chip")+' Связи узла</a></div>';
     el("#next-case").onclick=()=>open((current+1)%cases.length);
    };

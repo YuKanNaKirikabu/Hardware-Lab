@@ -4,6 +4,66 @@ import {readFileSync} from "node:fs";
 const code=readFileSync(new URL("../static/practice.js",import.meta.url));
 const {layoutFor,planFor,sessionFor}=await import("data:text/javascript;base64,"+code.toString("base64"));
 const lite=JSON.parse(readFileSync(0,"utf8"));
+
+const loadSource=name=>readFileSync(new URL("../static/"+name+".js",import.meta.url),"utf8");
+const inline=text=>"data:text/javascript;base64,"+Buffer.from(text).toString("base64");
+const spec=inline(loadSource("service-map"));
+const {screws}=await import(spec);
+const {servicePlan,serviceSession}=await import(inline(loadSource("service").replace("./service-map.js",spec)));
+assert.equal(new Set(screws.map(s=>s.key)).size,48);
+assert.deepEqual(screws.filter(s=>s.owner==="shield").map(s=>s.length),[3.1,3.1,3.1,4.5]);
+assert.equal(screws.filter(s=>s.owner==="shell"&&!!s.side).length,4);
+const cases=[[true,""],[false,""],...lite.parts.filter(p=>p.id!=="frame").map(p=>[false,p.id])];
+for(const [assembling,target] of cases){
+ const p=planFor(lite,assembling),course=servicePlan(p,assembling,target);
+ let state=serviceSession(course);
+ if(!assembling){
+  assert.equal(state.drop("shell","tray",true),"locked");
+  assert.ok(state.attached("shell"));
+  const head=state.actions[0];
+  assert.equal(state.work(head.key,"fine","loosen"),"driver");
+  assert.equal(state.work(head.key,"y","tighten"),"action");
+  assert.equal(state.moves,0);
+  assert.equal(state.secured.size,48);
+ }
+ let swaps=0,loose=0,insertions=0;
+ while(state.moves<course.total){
+  const n=state.moves;
+  const a=state.actions.at(-1);
+  if(a){
+   if(a.op==="tighten"){
+    assert.equal(state.work(a.key,a.tool,a.op,12),"length");
+    assert.equal(state.moves,n);
+    assert.ok(!state.secured.has(a.key));
+    insertions++;
+   }
+   if(a.op==="loosen")loose++;
+   if(a.op==="replace"){
+    assert.ok(!state.attached(a.owner));
+    assert.ok(course.repair.members.includes(target));swaps++;
+   }
+   assert.equal(state.work(a.key,a.tool,a.op,a.length),"ok");
+  }else{
+   const item=state.next().at(-1);
+   assert.equal(state.drop(item.id,state.assembly?"body":"tray",true),"ok");
+  }
+  assert.equal(state.moves,n+1);
+  const errors=state.mistakes;
+  state=serviceSession(course,JSON.parse(JSON.stringify(state.snapshot())));
+  assert.equal(state.moves,n+1);
+  assert.equal(state.mistakes,errors);
+ }
+ assert.equal(swaps,target?1:0);
+ if(target)assert.equal(loose,insertions);
+ else assert.equal(course.total,101);
+ assert.equal(state.secured.size,assembling||target?48:0);
+ for(const item of p.pieces)assert.equal(state.attached(item.id),!!(assembling||target));
+ for(let k=course.total;k>0;k--)state.undo();
+ assert.equal(state.secured.size,assembling?0:48);
+ assert.equal(state.moves,0);
+ assert.equal(state.completed,0);
+}
+
 for(const assembly of [true,false]){
  const plan=planFor(lite,assembly);
  assert.deepEqual(plan.base,["frame"]);
