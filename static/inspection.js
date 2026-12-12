@@ -3,7 +3,7 @@ import {createRenderer} from "./viewer.js";
 import {studioLight,finishSurfaces} from "./studio.js";
 import {currentFinish} from "./finishes.js";
 import {motionFor} from "./motion.js";
-import {drivePath} from "./service-map.js";
+
 
 // Millimetre-scale inspection window. The joint is framed separately so its
 // small moving surfaces remain visible even when the entire table fits on screen.
@@ -80,49 +80,6 @@ export function makeInspection(canvas){
   const layer=new T.BufferGeometry();
   layer.setAttribute("position",new T.Float32BufferAttribute(paths,3));
   layer.computeVertexNormals();mesh(body,layer,trace);
- }
- function fastener(a){
-  const r=a.r,L=a.length,shaft=r*.49;
-  const carrier=a.owner==="shell"?caseMat:["board","slot","daughter"].includes(a.owner)?pcb:metal;
-  if(carrier===pcb)board();
-  else block(body,carrier,0,0,-.55,32,28,1.08);
-  round(body,carrier,0,0,.06,r*1.72,.14);
-  ring(body,carrier===pcb?brass:chrome,.12,r*1.19,.084);
-  round(body,hole,0,0,.14,r*1.04,.04);
-  ring(body,metal,.18,shaft+.14,.105);
-  const bolt=new T.Group();body.add(bolt);
-  const face=new T.Shape();
-  face.absarc(0,0,r-.052,0,Math.PI*2,false);
-  const path=new T.Path(drivePath(a.tool,r).map(([x,y])=>new T.Vector2(x,y)));
-  path.closePath();face.holes.push(path);
-  mesh(bolt,new T.ExtrudeGeometry(face,{depth:.47,bevelEnabled:true,bevelSegments:3,
-   bevelThickness:.075,bevelSize:.052,curveSegments:26}),a.tool==="y"?metal:chrome,0,0,.05);
-  round(bolt,hole,0,0,.06,r*.79,.04);
-  round(bolt,metal,0,0,-L/2,shaft*.86,L);
-  const helix=[],pitch=.4;
-  for(let i=0;i<=Math.floor((L-.22)/pitch*21);i++){
-   const t=i/21*Math.PI*2;helix.push(new T.Vector3((shaft-.03)*Math.cos(t),-(shaft-.03)*Math.sin(t),-.13-i*pitch/21));
-  }
-  mesh(bolt,new T.TubeGeometry(new T.CatmullRomCurve3(helix),helix.length,Math.min(.102,r*.091),6,false),chrome);
-  // Visible bit keyed to the same drive path as the recess.
-  bit=new T.Group();bolt.add(bit);bit.visible=false;
-  const profile=new T.Shape(drivePath(a.tool,r*.91).map(([x,y])=>new T.Vector2(x,y)));
-  profile.closePath();
-  mesh(bit,new T.ExtrudeGeometry(profile,{depth:1.04,bevelEnabled:false}),chrome,0,0,.2);
-  round(bit,metal,0,0,1.76,r*.61,1.24);
-  mesh(bit,new T.CylinderGeometry(r*.78,r*.78,3.8,6),chrome,0,0,4.2).rotation.x=Math.PI/2;
-  for(let i=0;i<3;i++)ring(bit,dark,2.88+i*.23,r*.76,.056);
-  grip=bolt;anchor=new T.Vector3(0,0,.59);axis=new T.Vector3(1,0,0);
-  const rise=L+.6;
-  span=8.5;
-  // Lower the camera as the screw comes out so that its thread and the
-  // depth of the seat can be compared from the same view.
-  return t=>{
-   const lift=a.op==="loosen"?t:1-t;
-   bolt.position.z=.19+rise*lift;
-   bolt.rotation.z=lift*L/pitch*2*Math.PI;
-   frameAt(.31+rise*lift*.52,0,.38+lift*.52);
-  };
  }
  function socket(a){
   const zif=a.kind==="zif",coax=a.kind==="coax",clip=a.kind==="clip";
@@ -268,8 +225,8 @@ export function makeInspection(canvas){
  canvas.addEventListener("pointerdown",e=>{
   if(hand||busy||!body)return;
   const start=local(e),{p,d}=tracker();
-  const screw=active.kind==="screw",dist=Math.hypot(start.x-p.x,start.y-p.y);
-  const target=e.button===0&&(dist<=(screw?Math.min(lastHeight,lastWidth)*.32:20)||onGrip(start));
+  const dist=Math.hypot(start.x-p.x,start.y-p.y);
+  const target=e.button===0&&(dist<=20||onGrip(start));
   if(target&&!callbacks.check())return;
   canvas.setPointerCapture(e.pointerId);
   hand={id:e.pointerId,start,spin:angle,slant,initial:value,motion:target?motionFor(active,start,p,d):null,wrong:0};
@@ -309,10 +266,9 @@ export function makeInspection(canvas){
    clear();body=new T.Group();scene.add(body);value=angle=slant=0;zoom=1;
    active=a;callbacks=hooks;hand=bit=null;busy=false;
    caseMat.color.set(currentFinish());
-   pose=a.kind==="screw"?fastener(a):socket(a);
+   pose=socket(a);
    marker.hidden=!hooks.guided;
-   marker.classList.toggle("twist",a.kind==="screw");
-   marker.textContent=a.op==="loosen"?"↶":a.op==="tighten"?"↷":"→";
+   marker.textContent="→";
    clean=finishSurfaces(body,renderer,28);render();
   },
   animate(end){

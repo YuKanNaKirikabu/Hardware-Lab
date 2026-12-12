@@ -1,4 +1,5 @@
 import {$,$$,icon,esc,modesLink} from "./common.js";
+import {driverStation} from "./driver.js";
 import {makeInspection} from "./inspection.js";
 import {tools,screws,sources} from "./service-map.js";
 import {verbs,servicePlan,jointDrill} from "./service.js";
@@ -7,18 +8,19 @@ const mm=n=>String(n).replace(".",",")+" мм";
 const outcomes={driver:"Инструмент не подходит. Проверьте профиль и размер.",length:"Длина не соответствует этому гнезду. Винт остался в лотке.",action:"Неверное движение. Проверьте текущее положение крепления.",locked:"Сначала освободите или закрепите узел.",order:"Нарушена последовательность действий.",rotation:"Деталь развёрнута.",position:"Посадочное место не совпадает."};
 const stats={driver:"Инструмент",length:"Длина винта",action:"Движение",locked:"Крепление",order:"Порядок",rotation:"Поворот",position:"Положение"};
 const names={screw:"Винт",clip:"Защёлка",zif:"Разъём ZIF",coax:"Коаксиал",socket:"Разъём",exchange:"Контрольная замена"};
-const options={screw:["loosen","tighten"],clip:["unclip","clip"],zif:["open","close","out","into"],socket:["unplug","plug"],coax:["unplug","plug"],exchange:["replace"]};
+const options={clip:["unclip","clip"],zif:["open","close","out","into"],socket:["unplug","plug"],coax:["unplug","plug"],exchange:["replace"]};
 const bins=[...new Set(screws.map(s=>s.length))].sort((a,b)=>a-b);
 
-export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,place}){
+export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,place,scene,camera,orbit,draw}){
  const mat=$(".work-mat",bench);
  mat.insertAdjacentHTML("beforeend",'<div class="service-marks"></div>');
  const layer=$(".service-marks",mat);
+ const station=driverStation({mat,scene,camera,orbit,entries,draw,attached:id=>get().attached(id)});
  bench.insertAdjacentHTML("beforeend",'<dialog class="inspection"><header><div><small></small><h3></h3></div><button class="iconbtn" data-dismiss aria-label="Закрыть">'+icon("close")+'</button></header>'+
  '<div class="inspection-body"><div class="close-up"><canvas aria-label="Объёмная модель крепления"></canvas><span>ЛКМ — действие · ПКМ — вид · колесо — масштаб</span></div><div class="controls"></div></div></dialog>');
  const dlg=$(".inspection",bench),panel=$(".controls",dlg),canvas=$("canvas",dlg);
  const count=length=>screws.filter(s=>!get().secured.has(s.key)&&s.length===length).length;
- let scope=null,focus=null,driver=null,length=null,busy=false,independent=false;
+ let scope=null,focus=null,driver=null,busy=false,independent=false;
  const pins=new Map(),meshes=new Map();
  for(const entry of entries.values())entry.pivot.traverse(m=>{
   if(m.isMesh&&m.material?.name?.startsWith("bolt_"))meshes.set(m.material.name,m);
@@ -30,7 +32,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  }
  $("[data-dismiss]",dlg).onclick=close;
  dlg.oncancel=e=>{if(busy)e.preventDefault()};
- dlg.onclose=()=>{focus=null};
+ dlg.onclose=()=>{if(!dlg.open){focus=null;panel.replaceChildren()}};
  function openPanel(heading,sub,preview){
   independent=true;
   $("h3",dlg).textContent=heading;$("small",dlg).textContent=sub;
@@ -41,12 +43,9 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   const help=a.tool==="hand"?"":" · "+tools[a.tool]+(a.op==="tighten"?" · "+mm(a.length):"");
   return verbs[a.op]+help;
  }
- function tray(interactive,practiceLength){
-  return '<div class="lengths">'+bins.map(n=>{
-   const qty=practiceLength?Number(practiceLength===n):count(n);
-   return '<button class="bin" data-mm="'+n+'" aria-pressed="'+(interactive&&length===n)+'" '+(!interactive||!qty?"disabled":"")+
-    '><i style="--size:'+Math.round(n*4.8)+'px"></i><b>'+mm(n)+'</b><span>× '+qty+'</span></button>';
-  }).join("")+'</div>';
+ function tray(){
+  return '<div class="lengths">'+bins.map(n=>
+   '<button class="bin" disabled><i style="--size:'+Math.round(n*4.8)+'px"></i><b>'+mm(n)+'</b><span>× '+count(n)+'</span></button>').join("")+'</div>';
  }
  function jobs(){
   const s=get(),base=modesLink(d.slug,"steps")+"?direction=disassembly&mode=service";
@@ -72,7 +71,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  function report(){
   const s=get(),errors=Object.entries(s.difficulties);
   openPanel("Лоток крепежа","Снято · "+(screws.length-s.secured.size)+" из "+screws.length,false);
-  panel.innerHTML=tray(false)+'<h4>Разбор ошибок</h4><div class="attempts">'+
+  panel.innerHTML=tray()+'<h4>Разбор ошибок</h4><div class="attempts">'+
    (errors.length?errors.map(([kind,n])=>'<span>'+stats[kind]+' · '+n+'</span>').join(""):"Ошибок пока нет")+'</div>'+
    '<p>По типу и длине крепёж подобран для учебной модели. Координаты отверстий и распределение винтов разной длины приблизительные.</p>'+
    '<div class="guide-refs">'+sources.map(([label,href])=>'<a target="_blank" rel="noopener noreferrer" href="'+href+'">'+label+' ↗</a>').join("")+'</div>';
@@ -91,8 +90,6 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   open(sequence[0],{sequence,n:0,errors:0});
  }
  const hints={
-  loosen:"Ведите по кругу против часовой стрелки вокруг шлица. Можно тянуть центр влево.",
-  tighten:"Вращайте головку по часовой стрелке. Можно тянуть центр вправо.",
   open:"Поднимите тёмный фиксатор за свободный край. Лента остаётся на месте.",
   out:"Потяните оранжевый шлейф вдоль платы, от разъёма. Фиксатор открыт.",
   into:"Задвиньте ленту ровно в паз. Ориентируйтесь по белой полоске.",
@@ -106,18 +103,38 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   if(busy||(!drill&&!get().actions.includes(a)))return;
   if(!drill)begin();
   focus=a;
-  const swap=a.kind==="exchange",insert=a.op==="tighten",help=guided||!!drill;
+  const swap=a.kind==="exchange",help=guided||!!drill;
   const step=drill?"Практика "+(drill.n+1)+" / "+drill.sequence.length+" · ":"";
-  openPanel(badge(a),step+names[a.kind]+(a.kind==="screw"&&a.op==="loosen"&&help?" · "+mm(a.length):""),!swap);
+  if(a.kind==="screw"){
+   if(dlg.open)dlg.close();
+   station.open({a,drill,head:meshes.get(a.key),label:step+badge(a),help,
+    choices:drill?[[a.length,1]]:bins.map(n=>[n,count(n)]).filter(([,n])=>n),
+    check(op,length){
+     if(drill){if(op===a.op)return;drill.errors++;return outcomes.action}
+     const error=get().check(a.key,a.tool,op,length);
+     if(error!=="ok"){changed(false,outcomes[error]);return outcomes[error]}
+    },
+    done(length){
+     if(drill){
+      const next=drill.sequence[++drill.n];
+      if(next)open(next,drill);
+      else drills("Готово · "+drillNames[a.kind]+" · ошибок "+drill.errors);
+      return;
+     }
+     const result=get().work(a.key,a.tool,a.op,length);
+     changed(result==="ok",outcomes[result]);
+    }
+   });
+   return;
+  }
+  openPanel(badge(a),step+names[a.kind],!swap);
   independent=!!drill;
-  if(insert&&length&&!drill&&!count(length))length=null;
   const methods=options[a.kind].map(op=>
-   '<button class="btn" data-op="'+op+'">'+(op==="loosen"?"↶ ":op==="tighten"?"↷ ":"")+verbs[op]+'</button>').join("");
+   '<button class="btn" data-op="'+op+'">'+verbs[op]+'</button>').join("");
   panel.innerHTML=swap?
    '<p>Снятый модуль отправится на проверку. На его место в лотке попадёт исправный модуль. Соберите устройство обратно.</p><div class="service-actions">'+methods+'</div>':
-   '<h4>Инструмент</h4><div class="service-tools">'+Object.entries(tools).map(([id,t])=>
+   '<h4>Инструмент</h4><div class="service-tools">'+Object.entries(tools).filter(([id])=>["pick","blade","tweezer"].includes(id)).map(([id,t])=>
     '<button data-tool="'+id+'" aria-pressed="'+(driver===id)+'">'+t+'</button>').join("")+'</div>'+
-   (insert?'<h4>Длина винта</h4>'+tray(true,drill&&a.length):"")+
    '<div class="gesture-info"><strong>'+(help?instruction(a):"Ручная операция")+'</strong><p>'+
    (help?hints[a.op]:"Выберите инструмент и переместите крепление в нужную сторону.")+'</p>'+
    '<div class="gesture-track"><i></i></div></div>'+
@@ -129,14 +146,12 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
    message.classList.remove("incorrect");message.textContent="";
   };
   for(const btn of $$("[data-tool]",panel))btn.onclick=()=>{driver=btn.dataset.tool;mark("data-tool",btn)};
-  for(const btn of $$("[data-mm]",panel))btn.onclick=()=>{length=Number(btn.dataset.mm);mark("data-mm",btn)};
   function validate(op,commit){
    if(busy||focus!==a)return false;
    if(!swap&&!driver){message.textContent="Выберите инструмент.";return false}
-   if(insert&&!length){message.textContent="Выберите винт из лотка.";return false}
    const tool=swap?"hand":driver;
-   const result=drill?(tool!==a.tool?"driver":a.op!==op?"action":insert&&length!==a.length?"length":"ok"):
-    get()[commit?"work":"check"](a.key,tool,op,length);
+   const result=drill?(tool!==a.tool?"driver":a.op!==op?"action":"ok"):
+    get()[commit?"work":"check"](a.key,tool,op);
    if(result==="ok"){message.classList.remove("incorrect");message.textContent="";return true}
    message.textContent=outcomes[result];message.classList.add("incorrect");
    if(drill)drill.errors++;else changed(false,outcomes[result]);
@@ -177,7 +192,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  }
  function update(){
   const s=get(),active=s.actions;
-  for(const [key,m] of meshes)m.visible=s.secured.has(key);
+  for(const [key,m] of meshes)if(key!==station.keyId)m.visible=s.secured.has(key);
   for(const [key,{a,b}] of pins)if(!active.includes(a)){b.remove();pins.delete(key)}
   for(const a of active){
    if(pins.has(a.key))continue;
@@ -216,5 +231,5 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  $("[data-drills]",bench).onclick=()=>drills();
  $("[data-bin]",bench).onclick=report;
  $(".service-status [data-joint]",bench).onclick=()=>open(get().actions[0]);
- return {align,update,caption,practice,paused:()=>dlg.open&&independent,dispose(){scope?.dispose();if(dlg.open)dlg.close();dlg.remove()}};
+ return {align,update,caption,practice,key:station.key,paused:()=>station.training||dlg.open&&independent,dispose(){station.dispose();scope?.dispose();if(dlg.open)dlg.close();dlg.remove()}};
 }

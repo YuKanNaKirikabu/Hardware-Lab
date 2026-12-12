@@ -6,10 +6,16 @@
 .table-camera #zoom-out,.table-camera #zoom-in{font-size:16px;line-height:1}
 .table-camera #zoom-reset{font:12px Consolas,monospace}
 .camera-legend{font-size:11px;color:#b9c9dd;margin-left:10px}
-.workbench:has(.inspect-mode) :is(#rotate-piece,#undo-work,#rack,#restart-work,.service-status,.guide-switch){display:none}
+.workbench:has(.inspect-mode) :is(#rotate-piece,#undo-work,#rack,#restart-work,.service-status,.guide-switch){visibility:hidden;pointer-events:none}
 .inspect-mode :is(.work-slots,.service-marks,.pick-tag,.landing){display:none}
 .work-mat.inspect-mode{background:#1b2b36 radial-gradient(ellipse at 46% 41%,#526876,#20323f 72%)!important}
-.work-mat.tilted{background-image:linear-gradient(145deg,#2c4b5a,#192c38)!important;background-size:cover!important;background-position:center!important}
+.workbench .work-mat{background-color:#223b48;background-image:none}
+.bench-grid{position:absolute;pointer-events:none;background-color:#294653;background-image:linear-gradient(to right,#afdef00e 1px,transparent 1px),linear-gradient(to bottom,#afdef00e 1px,transparent 1px),linear-gradient(to right,#afdef01a 1px,transparent 1px),linear-gradient(to bottom,#afdef01a 1px,transparent 1px);background-position:50% 50%}
+.work-mat.inspect-mode .bench-grid,.work-mat.bolt-mode .bench-grid{display:none}
+.table-camera #zoom-reset{width:63px;font-variant-numeric:tabular-nums}
+.workbench .work-track{flex:none}
+.workbench .work-caption{min-height:55px}
+.table-camera .camera-legend{min-width:195px}
 .work-mat.orbiting canvas{cursor:all-scroll}
 .orbit-tip{pointer-events:none;position:absolute;bottom:15px;max-width:94%;left:50%;transform:translateX(-50%);border-radius:8px;background:#0e1929d9;padding:7px 12px;font-size:12px;text-align:center;color:#e3edf6}
 .workbench .work-mat{height:clamp(355px,calc(100dvh - 386px),820px)}
@@ -140,4 +146,34 @@ dialog.inspection::backdrop{background:#080e18ad;backdrop-filter:blur(4px)}
  .inspection h4{margin:10px 0 6px}
  .inspection .service-tools button{padding:6px 3px}
  .inspection .close-up span{font-size:10px}
+}
+
+.workbench:has(.bolt-mode) :is(.service-status,#rotate-piece,#undo-work,#restart-work,#rack,#inspect-part,#orbit-mode,.camera-legend,.hdh-finishes,.guide-switch,.work-nav a){pointer-events:none;opacity:.38}
+.bolt-mode :is(.work-slots,.service-marks,.landing,.pick-tag,.orbit-tip){display:none}
+.work-mat.bolt-mode canvas{cursor:grab}
+.bolt-hud{position:absolute;inset:0;pointer-events:none;color:#f8fbff;font-size:13px;z-index:3}
+.bolt-hud[hidden]{display:none}
+.bolt-hud .btn{pointer-events:auto;background:#182630ed;color:#f6fafb;border:1px solid #ffffff3d}
+.bolt-hud .btn:hover{background:#304654}
+.bolt-info,.bolt-back,.bolt-bottom{position:absolute}
+.bolt-info,.bolt-hint{background:#101b24e8;border:1px solid #ffffff24;border-radius:9px;padding:8px 12px;box-shadow:0 2px 6px #0001}
+.bolt-info{display:grid;gap:4px;left:12px;top:12px;max-width:calc(100% - 157px)}
+.bolt-info span{color:#90e6d3;font:600 14px/1.3 Consolas,monospace}
+.bolt-back{top:12px;right:12px}
+.bolt-bottom{bottom:12px;left:12px;right:12px;display:grid;gap:6px;justify-items:center}
+.bolt-parts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.bolt-parts .btn{padding:5px 9px;font:12px/1.3 Consolas,monospace}
+.bolt-parts .btn[aria-pressed=true]{color:#a7fce0;border-color:#95fcd8;background:#163e32}
+.bolt-hint{text-align:center}
+.bolt-hint.wrong{color:#ffd2af;background:#492b21ee}
+.bolt-ring{position:absolute;border-radius:50%;border:1.5px dashed #ffffffab;box-shadow:0 0 3px #16242a80,inset 0 0 3px #16242a80;transform:translate(-50%,-50%)}
+.bolt-ring:before{content:"";position:absolute;inset:-6px;background:conic-gradient(#42f5cd var(--progress),transparent 0deg);mask:radial-gradient(closest-side,transparent 92%,#000 94%);border-radius:50%}
+.bolt-ring i{display:grid;place-items:center;position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#17363ee8;width:33px;height:33px;border-radius:50%;font:21px/1 system-ui}
+.bolt-ring i:empty{display:none}
+@media(max-width:680px){
+ .bolt-hud{font-size:11px}
+ .bolt-parts .btn{font-size:11px;min-height:25px;padding:4px}
+ .bolt-info{left:7px;top:7px;padding:6px;max-width:calc(100% - 123px)}
+ .bolt-info span{font-size:12px}
+ .bolt-back{top:7px;right:7px}
 }

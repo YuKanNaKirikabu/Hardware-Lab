@@ -331,6 +331,7 @@ export async function mountBench(root,d,params,onProgress){
  };
  function keys(e){
   if(e.ctrlKey||e.altKey||e.metaKey||$("dialog[open]")||e.target.matches("input,textarea,select"))return;
+  if(mountedService?.key(e)){e.preventDefault();return}
   if(e.code==="KeyF"){e.preventDefault();orbit.inspect();return}
   if(e.key==="Escape"&&orbit.exit())return;
   if(orbit.inspecting)return;
@@ -342,7 +343,7 @@ export async function mountBench(root,d,params,onProgress){
  }
  if(service){
   bench.classList.add("service-mode");
-  mountedService=serviceControls({bench,entries,d,plan,guided,get:()=>state,place,
+  mountedService=serviceControls({bench,entries,d,plan,guided,get:()=>state,place,scene,camera,orbit,draw,
    begin,
    changed(report,message){tick();save(report);select(null,message)}
   });
@@ -353,7 +354,7 @@ export async function mountBench(root,d,params,onProgress){
  const ticker=window.setInterval(tick,1000),persist=()=>save();
  document.addEventListener("keydown",keys);window.addEventListener("pagehide",persist);
  return ()=>{
-  mountedService?.dispose();save();observer.disconnect();cancelAnimationFrame(frame);window.clearInterval(ticker);clearTimeout(resetTimeout);
+  mountedService?.dispose();orbit.dispose();save();observer.disconnect();cancelAnimationFrame(frame);window.clearInterval(ticker);clearTimeout(resetTimeout);
   document.removeEventListener("keydown",keys);window.removeEventListener("pagehide",persist);
   scene.traverse(m=>{m.geometry?.dispose();for(const a of [].concat(m.material||[])){a.map?.dispose();a.dispose()}});
   cleanFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();

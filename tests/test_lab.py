@@ -172,6 +172,7 @@ class HardwareLabTests(unittest.TestCase):
         lite = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
         subprocess.run(["node", str(ROOT / "tests" / "practice.mjs")],
                        input=json.dumps(lite).encode(), check=True, timeout=60)
+        subprocess.run(["node", str(ROOT / "tests" / "camera.mjs")], check=True, timeout=30)
 
     def test_lite_diagnosis(self):
         d = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
