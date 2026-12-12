@@ -4,8 +4,28 @@ const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатор
 const views={outside:"Внешний вид",inside:"Изнутри",exploded:"Разнесённый вид",connections:"Соединения",faults:"Неисправности"};
 const titleOf=(d,id)=>d.parts.find(p=>p.id===id)?.name||id;
 export function openLab(main,d,requested,params){
- const tab=tabs[requested]?requested:"overview";const category=cat(d.category);
+ const precise=d.model.endsWith("-hdh.glb");
+ const tab=Object.hasOwn(tabs,requested)?requested:"overview";const category=cat(d.category);
  let view=null,alive=true,auto=null,player=null,audioContext=null,chosen="",hidden=new Set(),mode=tab==="faults"?"faults":"outside",amount=0,conn="",faultIndex=0,phase=0,qindex=0,answers={},score=null;
+ let solo="",search="";
+ if(precise&&tab==="viewer")mode="inside";
+ const labels=precise?{outside:"Корпус",inside:"Под крышкой",board:"Плата",exploded:"Разнос",connections:"Соединения",faults:"Неисправности"}:views;
+ const boardIds=new Set(["board","soc","ram","flash","pmic","codec","radio","usb","microSD","daughter"]);
+ function reveal(id){
+  if(!precise)return;
+  if(id==="shell"){mode="outside";$("#angle").value="back";amount=0}
+  else if(id==="shield"){mode="outside";hidden.add("shell");$("#angle").value="back";amount=0}
+  else if(boardIds.has(id)){mode="board";amount=0;$("#angle").value="iso"}
+  else if(["chassis","pads","leftEncoder","rightEncoder"].includes(id)){mode="exploded";amount=.93;$("#angle").value="iso"}
+  else{mode=d.parts.find(p=>p.id===id)?.internal?"inside":"outside";amount=0;$("#angle").value="iso"}
+ }
+ function switchMode(next){
+  stopAuto();solo="";mode=next;
+  amount=({outside:0,inside:precise?0:.30,board:0,exploded:.90,connections:precise?.24:.68,faults:precise?.38:.68})[mode]??0;
+  if(precise){hidden.clear();chosen="";$("#angle").value="iso";inspector()}
+  if(mode==="connections"&&precise&&conn===""){conn="0";$("#connection").value=conn}
+  syncToolbar();sync();if(precise)view?.setView();
+ }
  let direction=params.get("direction")==="assembly"||(!params.has("direction")&&d.profile==="tower")?"assembly":"disassembly";
  const progress=ctx.profile.progress||[];
  const loadStep=()=>Math.min(d.steps.length,progress.find(x=>x.slug===d.slug&&x.direction===direction)?.completed||0);
@@ -29,10 +49,17 @@ export function openLab(main,d,requested,params){
   if(!d.parts.some(p=>p.id===id))return;chosen=id;
   if(tab==="quiz"&&d.quiz[qindex]?.kind==="model"&&!score){const q=d.quiz[qindex],index=q.options.indexOf(id);if(index>=0){answers[q.id]=[index];quizBox()}}
   else if(tab==="faults"&&phase===1){const select=$("#suspect");if(select)select.value=id}
-  if(!fromScene&&tab==="viewer"&&mode==="outside"&&d.parts.find(p=>p.id===id)?.internal){mode="exploded";amount=.72;syncToolbar()}
-  hidden.delete(id);inspector();sync()
+  if(interactions().includes(id))presentationPart=id;
+  if(solo)solo=id;
+  if(!fromScene&&tab==="viewer"&&precise){
+   stopAuto();reveal(id);syncToolbar()
+  }else if(!fromScene&&tab==="viewer"&&mode==="outside"&&d.parts.find(p=>p.id===id)?.internal){mode="exploded";amount=.72;syncToolbar()}
+  hidden.delete(id);inspector();sync();
+  if(!fromScene&&tab==="viewer"&&precise)view?.setView($("#angle").value);
+  if(solo)view?.focus(id)
  }
  function interactions(){
+  if(precise)return ["cooling","buttons","keyB","keyX","keyY","dpad","leftStick","rightStick","menu"];
   const m=d.profile;
   const base={pad:["sticks","triggers","buttons"],guitar:["tuners","bridge","selector","controls"],keyboard:["caps","switches"],switch:["stem"],hybrid:["buttons","cooling"],fold:["buttons"],battery:["buttons"],disc:["drive"],tower:["gpu","power","ram"],module:["module"]}[m]||[];
   return base.filter(id=>d.parts.some(p=>p.id===id))
@@ -42,8 +69,18 @@ export function openLab(main,d,requested,params){
   const scroll=$(".part-list",el)?.scrollTop||0;
   const previous=$(".part.sel",el)?.dataset.part;
   const part=d.parts.find(p=>p.id===chosen);const inter=interactions();
-  el.innerHTML='<div class="section-title compact"><h3>Компоненты</h3><span>'+d.parts.length+'</span></div>'+partsList()+(part?'<div class="detail-note"><strong>'+esc(part.name)+'</strong><p>'+esc(part.description)+'</p><button class="text-btn" id="focuspart">'+icon("focus")+' Приблизить</button></div>':'<p class="hint">Выберите деталь на модели или в списке.</p>')+(inter.length?'<label>Механика<select id="mechanism">'+inter.map(id=>option(id,titleOf(d,id),presentationPart||inter[0])).join("")+'</select></label><button class="btn full" id="animate">'+icon("play")+' Показать движение</button>':'');
+  el.innerHTML='<div class="section-title compact"><h3>Компоненты</h3><span>'+d.parts.length+'</span></div>'+(d.parts.length>15?'<input id="part-search" type="search" aria-label="Поиск компонента" placeholder="Найти деталь" value="'+esc(search)+'">':'')+partsList()+(part?'<div class="detail-note"><strong>'+esc(part.name)+'</strong><p>'+esc(part.description)+'</p><button class="text-btn" id="focuspart">'+icon("focus")+' Приблизить</button>'+(tab==="viewer"?'<button class="text-btn" id="solo">'+(solo?"Вернуть всё":"Изолировать")+'</button>':'')+'</div>':'<p class="hint">Выберите деталь на модели или в списке.</p>')+(inter.length?'<label>Механика<select id="mechanism">'+inter.map(id=>option(id,titleOf(d,id),presentationPart||inter[0])).join("")+'</select></label><button class="btn full" id="animate">'+icon("play")+' Показать движение</button>':'');
   const list=$(".part-list",el),current=$(".part.sel",el);
+  const finder=$("#part-search",el);
+  if(finder){
+   finder.oninput=()=>{
+    search=finder.value;
+    for(const row of $$(".part-row",list)){
+     const part=$("[data-part]",row);
+     row.hidden=!(part.textContent+" "+part.dataset.part).toLowerCase().includes(search.trim().toLowerCase());
+    }
+   };finder.oninput()
+  }
   list.scrollTop=scroll;
   if(current&&chosen!==previous){
    const item=current.getBoundingClientRect(),box=list.getBoundingClientRect();
@@ -51,9 +88,14 @@ export function openLab(main,d,requested,params){
    else if(item.top<box.top)list.scrollTop-=box.top-item.top;
   }
   $$("[data-part]",el).forEach(b=>b.onclick=()=>choose(b.dataset.part));$$("[data-hide]",el).forEach(b=>b.onclick=()=>{const id=b.dataset.hide;hidden.has(id)?hidden.delete(id):hidden.add(id);inspector();sync()});
+  if($("#solo",el))$("#solo",el).onclick=()=>{
+   solo=solo?"":chosen;inspector();sync();if(solo)view?.focus(chosen);else view?.setView($("#angle").value)
+  };
   if($("#focuspart",el))$("#focuspart",el).onclick=()=>view?.focus(chosen);
   if($("#mechanism",el))$("#mechanism",el).onchange=e=>presentationPart=e.target.value;
-  if($("#animate",el))$("#animate",el).onclick=()=>{const id=$("#mechanism",el).value;choose(id);view?.animate(id);if(d.audio.length)playAudio()};
+  if($("#animate",el))$("#animate",el).onclick=()=>{const id=$("#mechanism",el).value;choose(id);
+   if(precise&&tab==="viewer"&&!solo)view?.setView($("#angle").value,true);
+   view?.animate(id);if(d.audio.length)playAudio()};
  }
  function sync(){
   const steps=visibleSteps();
@@ -61,11 +103,14 @@ export function openLab(main,d,requested,params){
   const assembling=direction==="assembly";
   const removed=tab==="steps"?(assembling?steps.slice(completed+1):steps.slice(0,completed)).flatMap(group):[];
   const staged=tab==="steps"&&assembling&&steps[completed]?group(steps[completed]):[];
-  view?.state({chosen,hidden,mode,amount,removed,staged,fault:mode==="faults"?d.faults[faultIndex]?.part:"",conn});
+  view?.state({chosen,hidden,solo,mode:precise&&tab==="steps"?"steps":mode,amount,removed,staged,fault:mode==="faults"?d.faults[faultIndex]?.part:"",conn});
   if(d.colors.length)view?.color(color)
  }
  function syncToolbar(){
   const sel=$("#vmode");if(sel)sel.value=mode;
+  for(const b of $$("[data-preset]",main))b.setAttribute("aria-pressed",b.dataset.preset===mode);
+  const stage=$("#stage");
+  if(stage)stage.dataset.mode=mode;
   const spread=$("#spread");if(spread)spread.value=Math.round(amount*100);
   if($("#connrow"))$("#connrow").hidden=mode!=="connections";
   if($("#faultrow")){$("#faultrow").hidden=mode!=="faults"||tab==="faults";$("#vfault").value=String(faultIndex)}
@@ -74,13 +119,15 @@ export function openLab(main,d,requested,params){
  function stopAuto(){if(auto){clearInterval(auto);auto=null}const b=$("#auto");if(b)b.setAttribute("aria-pressed","false")}
  function toolbar(){
   const controls=$("#vcontrols");if(!controls)return;
-  controls.innerHTML='<div class="v-toolbar"><select id="vmode" aria-label="Режим модели">'+Object.entries(views).filter(([k])=>k!=="connections"||d.connections.length).map(([k,l])=>option(k,l,mode)).join("")+'</select><select id="angle" aria-label="Ракурс">'+[["iso","Авторакурс"],["front","Спереди"],["back","Сзади"],["side","Сбоку"],["top","Сверху"]].map(([k,l])=>option(k,l,"iso")).join("")+'</select><button class="iconbtn" id="minus" aria-label="Отдалить">−</button><button class="iconbtn" id="plus" aria-label="Приблизить">+</button><button class="iconbtn" id="vreset" aria-label="Сбросить вид">'+icon("reset")+'</button></div><div class="spread-row"><label for="spread">Разнос деталей</label><input id="spread" type="range" min="0" max="100" value="0"><button class="iconbtn" id="auto" title="Анимация разборки и сборки" aria-label="Анимация разборки и сборки" aria-pressed="false">'+icon("play")+'</button></div><label id="connrow" hidden>Цепь<select id="connection">'+option("","Все связи","")+d.connections.map((c,i)=>option(String(i),c.kind+" · "+titleOf(d,c.a)+" → "+titleOf(d,c.b),"")).join("")+'</select></label><label id="faultrow" hidden>Неисправность<select id="vfault">'+d.faults.map((f,i)=>option(String(i),f.title,String(faultIndex))).join("")+'</select></label><p class="hint" id="link-note"></p>';
-  $("#vmode").onchange=e=>{stopAuto();mode=e.target.value;amount=({outside:0,inside:.30,exploded:.85,connections:.68,faults:.68})[mode];syncToolbar();sync()};
+  controls.innerHTML='<div class="v-toolbar"><select id="vmode" aria-label="Режим модели">'+Object.entries(labels).filter(([k])=>k!=="connections"||d.connections.length).map(([k,l])=>option(k,l,mode)).join("")+'</select><select id="angle" aria-label="Ракурс">'+[["iso","Авторакурс"],["front","Спереди"],["back","Сзади"],["side","Сбоку"],["top","Сверху"]].map(([k,l])=>option(k,l,"iso")).join("")+'</select><button class="iconbtn" id="minus" aria-label="Отдалить">−</button><button class="iconbtn" id="plus" aria-label="Приблизить">+</button><button class="iconbtn" id="vreset" aria-label="Сбросить вид">'+icon("reset")+'</button></div><div class="spread-row"><label for="spread">Разнос деталей</label><input id="spread" type="range" min="0" max="100" value="0"><button class="iconbtn" id="auto" title="Анимация разборки и сборки" aria-label="Анимация разборки и сборки" aria-pressed="false">'+icon("play")+'</button></div><label id="connrow" hidden>Цепь<select id="connection">'+option("","Все связи","")+d.connections.map((c,i)=>option(String(i),c.kind+" · "+titleOf(d,c.a)+" → "+titleOf(d,c.b),"")).join("")+'</select></label><label id="faultrow" hidden>Неисправность<select id="vfault">'+d.faults.map((f,i)=>option(String(i),f.title,String(faultIndex))).join("")+'</select></label><p class="hint" id="link-note"></p>';
+  $("#vmode").onchange=e=>switchMode(e.target.value);
+  for(const b of $$("[data-preset]",main))b.onclick=()=>switchMode(b.dataset.preset);
   $("#angle").onchange=e=>view?.setView(e.target.value);
   $("#minus").onclick=()=>view?.zoom(1.20);$("#plus").onclick=()=>view?.zoom(.83);
-  $("#vreset").onclick=()=>{stopAuto();hidden.clear();chosen="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";syncToolbar();inspector();sync();view?.setView()};
-  $("#spread").oninput=e=>{stopAuto();amount=Number(e.target.value)/100;if(mode==="outside"&&amount)mode="exploded";else if(mode==="exploded"&&!amount)mode="outside";syncToolbar();sync()};
-  $("#auto").onclick=()=>{if(auto){stopAuto();return}mode="exploded";const started=performance.now();$("#auto").setAttribute("aria-pressed","true");auto=setInterval(()=>{const t=(performance.now()-started)/3200;if(t>=1){stopAuto();amount=0;mode="outside"}else amount=(1-Math.cos(t*2*Math.PI))/2;syncToolbar();sync()},30)};
+  $("#vreset").onclick=()=>{stopAuto();hidden.clear();chosen="";solo="";search="";mode="outside";amount=0;conn="";$("#angle").value="iso";$("#connection").value="";syncToolbar();inspector();sync();view?.setView()};
+  $("#spread").oninput=e=>{stopAuto();amount=Number(e.target.value)/100;if(precise&&tab==="viewer"){solo="";mode=amount?"exploded":"inside"}
+   else if(mode==="outside"&&amount)mode="exploded";else if(mode==="exploded"&&!amount)mode="outside";syncToolbar();sync()};
+  $("#auto").onclick=()=>{if(auto){stopAuto();return}mode="exploded";const started=performance.now();$("#auto").setAttribute("aria-pressed","true");solo="";auto=setInterval(()=>{const t=(performance.now()-started)/(precise?5200:3200);if(t>=1){stopAuto();amount=0;mode=precise?"inside":"outside"}else amount=(1-Math.cos(t*2*Math.PI))/2;syncToolbar();sync()},30)};
   $("#connection").onchange=e=>{conn=e.target.value;syncToolbar();sync()};
   $("#vfault").onchange=e=>{faultIndex=Number(e.target.value);if(tab==="faults"){phase=0;faultBox();return}chosen=d.faults[faultIndex].part;syncToolbar();inspector();sync()};
   syncToolbar()
@@ -206,10 +253,21 @@ export function openLab(main,d,requested,params){
  }else if(tab==="care"){
   body.innerHTML='<section class="panel"><h2>Обслуживание</h2><ul>'+d.care.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><h3>Инструменты стенда</h3><p>'+esc([...new Set(d.steps.map(x=>x.tool))].join(" · "))+'</p>'+d.steps.filter(x=>x.warning).map(s=>'<p class="warning">'+esc(s.warning)+'</p>').join("")+'<p class="source-links">'+sourceLinks+'</p></section>';
  }else{
-  body.innerHTML='<div class="lab-grid"><section class="viewport-panel"><div id="stage" class="stage"><div class="stage-name">'+icon("cube")+'<span id="renderstate">Загружаем 3D…</span></div></div><div id="vcontrols"></div><div class="stage-help">Вращение — перетаскивание · Масштаб — колесо или щипок · Сдвиг — правая кнопка или два пальца</div></section><aside id="inspector" class="panel inspector"></aside></div>'+(tab!=="viewer"?'<section class="exercise panel" id="exercise"></section>':'')+'<div id="extras"></div>';
+  const presets=precise&&tab==="viewer"?'<div class="presets">'+Object.entries(labels).slice(0,4).map(([k,l])=>'<button type="button" data-preset="'+k+'">'+l+'</button>').join("")+'</div>':"";
+  body.innerHTML='<div class="lab-grid '+(precise?"detail-scene":"")+'"><section class="viewport-panel">'+presets+'<div id="stage" class="stage"><button id="enlarge-stage" class="iconbtn" title="Развернуть модель" aria-label="Развернуть модель" aria-pressed="false">'+icon("focus")+'</button><div class="stage-name">'+icon("cube")+'<span id="renderstate">Загружаем 3D…</span></div></div><div id="vcontrols"></div><div class="stage-help">Вращение — перетаскивание · Масштаб — колесо или щипок · Сдвиг — правая кнопка или два пальца</div></section><aside id="inspector" class="panel inspector"></aside></div>'+(tab!=="viewer"?'<section class="exercise panel" id="exercise"></section>':'')+'<div id="extras"></div>';
   toolbar();inspector();extras();
+  const expand=$("#enlarge-stage");
+  expand.onclick=()=>{
+   const large=$(".lab-grid",body).classList.toggle("expanded");
+   expand.setAttribute("aria-pressed",large);
+   expand.title=large?"Свернуть модель":"Развернуть модель";
+   expand.setAttribute("aria-label",expand.title)
+  };
+  if(tab==="viewer"&&d.parts.some(p=>p.id===params.get("part")))choose(params.get("part"));
   if(tab==="steps")setSteps();if(tab==="faults")faultBox();if(tab==="quiz")quizBox();
-  const host=$("#stage");import("./viewer.js").then(m=>alive?m.makeViewer(host,d,id=>choose(id,true),s=>{const el=$("#renderstate",host);if(el)el.textContent=s}):null).then(v=>{if(!alive){v?.dispose();return}view=v;sync()}).catch(e=>{if(alive){$("#renderstate",host).textContent="Предпросмотр модели";host.insertAdjacentHTML("beforeend",'<img class="stage-poster" src="'+esc(d.cover)+'" alt="'+esc(d.title)+'"><p class="stage-error">'+esc(e.message)+'</p>')}});
+  const host=$("#stage");import("./viewer.js").then(m=>alive?m.makeViewer(host,d,id=>choose(id,true),s=>{const el=$("#renderstate",host);if(el)el.textContent=s}):null).then(v=>{if(!alive){v?.dispose();return}view=v;sync();if($("#angle")?.value==="back")view?.setView("back",true)}).catch(e=>{if(alive){$("#renderstate",host).textContent="Предпросмотр модели";host.insertAdjacentHTML("beforeend",'<img class="stage-poster" src="'+esc(d.cover)+'" alt="'+esc(d.title)+'"><p class="stage-error">'+esc(e.message)+'</p>')}});
  }
- return ()=>{alive=false;stopAuto();view?.dispose();player?.pause();if(audioContext)audioContext.close().catch(()=>{})}
+ const escapeStage=e=>{if(e.key==="Escape"&&$(".lab-grid.expanded",body))$("#enlarge-stage").click()};
+ document.addEventListener("keydown",escapeStage);
+ return ()=>{document.removeEventListener("keydown",escapeStage);alive=false;stopAuto();view?.dispose();player?.pause();if(audioContext)audioContext.close().catch(()=>{})}
 }

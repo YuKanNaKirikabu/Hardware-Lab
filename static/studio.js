@@ -1,0 +1,70 @@
+import * as THREE from "three";
+
+// Rectangular softboxes in an equirectangular studio environment. No remote HDR file.
+export function studioLight(renderer,scene,key,rim){
+  if(!renderer.isWebGLRenderer)return ()=>{};
+  const w=256,h=128,texels=new Float32Array(w*h*4);
+  const panel=(a,size,power=8)=>Math.exp(-Math.pow(Math.abs(a/size),power));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/h,i=(y*w+x)*4;
+    const overhead=panel(u-.25,.185)*panel(v-.82,.085)*3.1;
+    const left=panel(u-.405,.058)*panel(v-.595,.18)*4.2;
+    const right=panel(u-.845,.061)*panel(v-.59,.145)*3.4;
+    const strip=panel(u-.66,.118)*panel(v-.69,.038)*5.2;
+    const floor=panel(v-.16,.19)*.36;
+    const grey=.055+.32*v+floor;
+    texels[i]=grey+overhead+left+right*.84+strip;
+    texels[i+1]=grey+overhead+left*.978+right*.92+strip;
+    texels[i+2]=grey*1.08+overhead+left*.91+right+strip;
+    texels[i+3]=1;
+  }
+  const env=new THREE.DataTexture(texels,w,h,THREE.RGBAFormat,THREE.FloatType);
+  env.mapping=THREE.EquirectangularReflectionMapping;
+  env.needsUpdate=true;
+  const filter=new THREE.PMREMGenerator(renderer);
+  const target=filter.fromEquirectangular(env);
+  filter.dispose();env.dispose();
+  scene.environment=target.texture;
+  scene.environmentIntensity=.69;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.09;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
+  for(const light of [key,rim]){
+    light.shadow.mapSize.set(1024,1024);
+    Object.assign(light.shadow.camera,{left:-5.5,right:5.5,top:5.5,bottom:-5.5,near:.25,far:34});
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.bias=-.00015;light.shadow.normalBias=.007;light.shadow.radius=2.2;
+  }
+  return ()=>{target.dispose();key.shadow.dispose();rim.shadow.dispose()};
+}
+
+const handheld={shell:-1.22,shield:-.85,power:-.5,board:-.12,cooling:-.67,slot:.18,
+  screen:.62,buttons:.62,joycons:.62};
+export function movement(device,part,node,point,index,radius){
+  const offset=node.userData.offset;
+  if(node.userData.assembly==="hdh"&&Array.isArray(offset)&&offset.length===3&&
+     offset.every(x=>Number.isFinite(x)&&Math.abs(x)<12))return new THREE.Vector3(...offset);
+  if(["hybrid","fold","battery"].includes(device.profile)&&Object.hasOwn(handheld,part.id)){
+    // Controls and display stay registered to the same face without lateral drift.
+    return new THREE.Vector3(0,0,radius*handheld[part.id]);
+  }
+  const z=(index/Math.max(1,device.parts.length-1)-.5)*radius*2.7;
+  const result=new THREE.Vector3(point.x*.65,point.y*.72,z);
+  if(result.length()<.05)result.set(0,0,1);
+  return result.clampLength(radius*.45,radius*1.55);
+}
+export function fitsView(role,mode){
+  if(mode==="board")return role==="electronics"||role==="silicon";
+  if(mode==="inside"||mode==="exploded"||mode==="connections"||mode==="faults")
+    return role!=="cover"&&role!=="shield";
+  return true;
+}
+export function autoDirection(mode,amount,dir){
+  if(mode==="inside")return dir.set(.047,.105,-1).normalize();
+  if(mode==="board")return dir.set(.02,.05,-1).normalize();
+  if(mode==="steps")return dir.set(.57,.48,-1).normalize();
+  if(mode==="connections"||mode==="faults")return dir.set(.35,.5,-1).normalize();
+  if(mode==="exploded")return dir.set(.14+amount*1.66,.25+amount*.36,-1).normalize();
+  return dir.set(.29,.32,1).normalize();
+}

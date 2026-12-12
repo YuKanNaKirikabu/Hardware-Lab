@@ -326,6 +326,10 @@ def main():
     root=ROOT/"static/assets"
     for folder in ("models","covers","audio"):(root/folder).mkdir(parents=True,exist_ok=True)
     for d in seed_devices():
+        if d["slug"]=="nintendo-switch-lite":
+            from lite import build as build_lite
+            build_lite()
+            continue
         s=Scene();p=d["profile"]
         build={"hybrid":handheld,"fold":handheld,"battery":handheld,"disc":console,"pad":controller,"guitar":guitar,"keyboard":keyboard,"switch":keyswitch,"tower":desktop,"module":module}[p]
         build(s,d)

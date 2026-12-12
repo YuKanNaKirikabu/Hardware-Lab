@@ -16,7 +16,13 @@ def assessment(device):
     first = parts[0]
     target = parts[min(2, len(parts) - 1)]
     conn = device["connections"][0]
-    names = {p["id"]: p["name"] for p in parts}
+    # A full assembly may have dozens of nodes. Keep answer lists usable.
+    required = {target["id"], conn["a"], conn["b"], first["id"]}
+    choices = parts
+    if device["slug"] == "nintendo-switch-lite":
+        choices = [p for p in parts if p["id"] in required] + [p for p in parts if p["id"] not in required][:4]
+    names = {p["id"]: p["name"] for p in choices}
+
     questions = []
 
     def question(kind, prompt, choices, answers, explanation, labels=None):
@@ -27,7 +33,7 @@ def assessment(device):
                               explanation=explanation, labels=labels or []))
 
     question("single", f"Какую функцию выполняет {target['name'].lower()}?",
-             [p["description"] for p in parts], [target["description"]], target["description"])
+             [p["description"] for p in choices], [target["description"]], target["description"])
     question("multiple", "Какие два узла показаны в этой сцене?",
              [first["name"], target["name"], "Оптоволоконный делитель", "Радиолокационная антенна"],
              [first["name"], target["name"]], f"{first['name']} и {target['name']} присутствуют в перечне деталей.")
@@ -121,6 +127,9 @@ def seed_devices():
             )
         if p == "module":
             d["description"]=d["title"]+" подключается через "+d["specs"]["Интерфейс"]+". На сцене можно отдельно выбрать узел и ответную часть соединения."
+        if d["slug"] == "nintendo-switch-lite":
+            from .lite import enrich
+            enrich(d)
         d["quiz"]=assessment(d)
         devices.append(d)
     return devices

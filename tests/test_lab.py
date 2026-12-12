@@ -58,6 +58,36 @@ class HardwareLabTests(unittest.TestCase):
                 for sample in d["audio"]:
                     self.assertEqual((ROOT / "static" / sample["url"][1:]).read_bytes()[8:12], b"WAVE")
 
+    def test_lite_assembly_paths(self):
+        lite = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
+        blob = (ROOT / "static" / lite["model"][1:]).read_bytes()
+        length = struct.unpack_from("<I", blob, 12)[0]
+        scene = json.loads(blob[20:20 + length])
+        nodes = {n["name"]: n for n in scene["nodes"] if "extras" in n}
+        self.assertEqual(set(nodes), {n["id"] for n in lite["parts"]})
+        self.assertEqual(len(nodes), 42)
+        self.assertGreaterEqual(len(scene["textures"]), 10)
+        self.assertGreaterEqual(len(scene["materials"]), 30)
+        self.assertGreaterEqual(len(lite["steps"]), 16)
+        moves = [v for step in lite["steps"] for v in [step["part"], *step["also"]]]
+        self.assertCountEqual(moves, set(nodes) - {"frame"})
+        self.assertTrue({"mechanism-buttons", "mechanism-keyX", "mechanism-cooling"}
+                        <= {a["name"] for a in scene["animations"]})
+        # The full contact envelope must stay outside the glass throughout the stroke.
+        def x_span(key):
+            root = nodes[key]
+            mesh = scene["meshes"][scene["nodes"][root["children"][0]]["mesh"]]
+            bounds = [scene["accessors"][p["attributes"]["POSITION"]] for p in mesh["primitives"]]
+            center = root["translation"][0]
+            return center + min(b["min"][0] for b in bounds), center + max(b["max"][0] for b in bounds)
+        left, right = x_span("screen")
+        for key in ("buttons", "keyB", "keyY", "keyX", "rightStick", "leftStick", "dpad", "menu"):
+            with self.subTest(key=key):
+                self.assertEqual(nodes[key]["extras"]["offset"][:2], [0, 0])
+                if key != "menu":  # System keys are a symmetric pair on opposite sides.
+                    lo, hi = x_span(key)
+                    self.assertTrue(lo > right or hi < left)
+
     def test_browser_revalidates_local_changes(self):
         with TestClient(self.server.app) as c:
             for path in ("/", "/styles.css", "/app.js", "/common.js", "/lab.js", "/viewer.js"):

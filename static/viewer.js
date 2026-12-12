@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import {autoDirection,fitsView,movement,studioLight} from "./studio.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 const clamp=THREE.MathUtils.clamp;
 const cameraViews={iso:[.41,.25,1],front:[0,0,1],back:[0,0,-1],side:[1,.04,.05],top:[0,1,.05]};
-const connColors={"Питание":0xffbe70,"Сигнал":0xb69aff,"Данные":0x6abbd3,"Механика":0x71d2ae};
+const connColors={"Питание":0xffbe70,"Сигнал":0xb69aff,"Данные":0x6abbd3,"Механика":0x71d2ae,"Тепло":0xf57946,"Воздух":0x5bc8e3};
 
 function softwareRenderer(canvas) {
  const context = canvas.getContext("2d");
@@ -89,21 +90,32 @@ export async function makeViewer(host,d,onPick,onStatus){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.setClearColor(0,0);
   renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.dataset.renderer="webgl";
  }catch(e){if(canvas.getContext("2d")){renderer=softwareRenderer(canvas);canvas.dataset.renderer="canvas"}else{canvas.remove();throw new Error("Не удалось создать графический контекст")}}
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.014,200),controls=new OrbitControls(camera,canvas);
+ const precision=d.model.endsWith("-hdh.glb");
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(precision?26:36,1,.014,200),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.15;controls.maxDistance=60;controls.minDistance=.5;
- scene.add(new THREE.HemisphereLight(0xfffaf0,0x8996b6,2.0));
- const light=new THREE.DirectionalLight(0xfff5e8,2.65);light.position.set(-4,7,8);scene.add(light);
- const rim=new THREE.DirectionalLight(0xb5c3ff,1.75);rim.position.set(6,1,-1);scene.add(rim);
+ scene.add(new THREE.HemisphereLight(0xfffaf7,0xb7c5dd,.78));
+ const light=new THREE.DirectionalLight(0xfff5eb,2.22);light.position.set(-6,9,10);scene.add(light);
+ const rim=new THREE.DirectionalLight(0xe4f0ff,2.37);rim.position.set(7,8,-11);scene.add(rim);
+ const disposeStudio=studioLight(renderer,scene,light,rim);
+ if(renderer.isWebGLRenderer){light.castShadow=true;rim.castShadow=true}
+ const edgeLight=new THREE.DirectionalLight(0xfff8ef,1.15);
+ edgeLight.position.set(-10,-2,-4);scene.add(edgeLight);
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];
  const links=new THREE.Group();scene.add(links);
  const aborter=new AbortController();let disposed=false,frame=0,last=0,mode="outside",amount=0,chosen="",hidden=new Set(),removed=new Set(),staged=new Set(),activeConn="",fault="",animPart="",animStart=0,model,radius=2,mixer,clips=[],activeClip=null,camGoal=null,targetGoal=null;
- let ready=false,preset="iso";
+ let ready=false,preset="iso",solo="",firstState=true;
  const corners=[];
  function wake(){if(!frame&&!disposed)frame=requestAnimationFrame(draw)}
  function paint(){
   for(const m of mats){
    const selected=m.id===chosen,bad=mode==="faults"&&m.id===fault;
-   m.mat.emissive?.setHex(bad?0xfa725e:selected?0xa38afa:0x000000);if(m.mat.emissive)m.mat.emissiveIntensity=bad?.48:selected?.28:0;
+   if(!m.mat.emissive)continue;
+   m.mat.emissive.copy(m.glow);
+   m.mat.emissiveIntensity=m.intensity;
+   if(bad||selected){
+    m.mat.emissive.setHex(bad?0xfa5021:0x8841f8);
+    m.mat.emissiveIntensity=bad?.55:.32;
+   }
   }
  }
  function updateLinks(){
@@ -131,9 +143,18 @@ export async function makeViewer(host,d,onPick,onStatus){
    if(n.position.distanceToSquared(target)>.00002){n.position.lerp(target,.22);moving=true}else n.position.copy(target);
    const info=n.userData.info;
    n.visible=!hidden.has(id)&&(!removedNow||n.position.distanceToSquared(target)>.008);
-   if(mode==="inside"&& !info.internal && ["shell","case","body","top","caps"].includes(id))n.visible=false;
+   if(solo)n.visible=solo===id;
+   else if(precision&&!fitsView(n.userData.role,mode))n.visible=false;
+   else if(!precision&&mode==="inside"&&!info.internal&&["shell","case","body","top","caps"].includes(id))n.visible=false;
   }
-  if(camGoal&&targetGoal){camera.position.lerp(camGoal,.19);controls.target.lerp(targetGoal,.19);moving=true;
+  if(camGoal&&targetGoal){
+   // Move round the model when switching faces. A linear path cuts through it.
+   const from=camera.position.clone().sub(controls.target),to=camGoal.clone().sub(targetGoal);
+   const length=THREE.MathUtils.lerp(from.length(),to.length(),.2);
+   const delta=new THREE.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
+   const arc=new THREE.Quaternion().slerp(delta,.2);
+   controls.target.lerp(targetGoal,.2);camera.position.copy(from.applyQuaternion(arc)).multiplyScalar(length).add(controls.target);
+   moving=true;
    if(camera.position.distanceToSquared(camGoal)<.0003&&controls.target.distanceToSquared(targetGoal)<.0003){camGoal=null;targetGoal=null}}
   if(activeClip){
    mixer.update(dt);
@@ -155,17 +176,19 @@ export async function makeViewer(host,d,onPick,onStatus){
   preset=view;
   const dir=new THREE.Vector3(...(cameraViews[view]||cameraViews.iso)).normalize();
   // Look across the separated layers instead of through the front layer.
-  if(view==="iso"&&nodes.size>2){
+  if(precision&&view==="iso")autoDirection(mode,amount,dir);
+  else if(view==="iso"&&nodes.size>2){
    const side=new THREE.Vector3(2.65,.88,1).normalize();
    dir.lerp(side,THREE.MathUtils.smoothstep(amount,0,.92)).normalize();
   }
   // Fit each part's target bounds to the perspective frustum, including depth.
   const right=new THREE.Vector3().crossVectors(camera.up,dir).normalize();
   const up=new THREE.Vector3().crossVectors(dir,right);
-  const height=Math.tan(camera.fov*Math.PI/360)*.83;
+  const height=Math.tan(camera.fov*Math.PI/360)*(precision?.92:.83);
   const width=height*camera.aspect,point=new THREE.Vector3();
   let dist=Math.max(controls.minDistance,radius*1.7);
-  for(const {corner,offset} of corners){
+  for(const {corner,offset,role} of corners){
+   if(precision&&role&&!fitsView(role,mode))continue;
    point.copy(corner).addScaledVector(offset,amount);
    const fit=Math.max(Math.abs(point.dot(right))/width,Math.abs(point.dot(up))/height);
    dist=Math.max(dist,point.dot(dir)+fit);
@@ -174,7 +197,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   camera.far=Math.max(200,controls.maxDistance+radius*5);
   camera.updateProjectionMatrix();
   const pos=dir.multiplyScalar(dist);const target=new THREE.Vector3();
-  if(instant){controls.target.copy(target);camera.position.copy(pos);camera.lookAt(target);controls.update()}else{camGoal=pos;targetGoal=target}
+  if(instant){camGoal=targetGoal=null;controls.target.copy(target);camera.position.copy(pos);camera.lookAt(target);controls.update()}else{camGoal=pos;targetGoal=target}
   wake()
  }
  function pointerPos(e){
@@ -189,7 +212,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  function clear(){
   disposed=true;aborter.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();mixer?.stopAllAction();
   scene.traverse(n=>{n.geometry?.dispose();for(const m of [].concat(n.material||[])){for(const value of Object.values(m))if(value?.isTexture)value.dispose();m.dispose?.()}});
-  renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
+  disposeStudio();renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
  }
  try{
   const resp=await fetch(d.model,{signal:aborter.signal});if(!resp.ok)throw new Error("Файл модели недоступен");
@@ -199,12 +222,12 @@ export async function makeViewer(host,d,onPick,onStatus){
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);
   const wrapper=new THREE.Group();scene.add(wrapper);wrapper.add(model);wrapper.position.copy(center).multiplyScalar(-1);
   wrapper.updateMatrixWorld(true);
-  function frameBounds(bounds,offset){
+  function frameBounds(bounds,offset,role){
    if(bounds.isEmpty())return;
    for(const x of [bounds.min.x,bounds.max.x])
     for(const y of [bounds.min.y,bounds.max.y])
      for(const z of [bounds.min.z,bounds.max.z])
-      corners.push({corner:new THREE.Vector3(x,y,z),offset});
+      corners.push({corner:new THREE.Vector3(x,y,z),offset,role});
   }
   frameBounds(new THREE.Box3().setFromObject(model),new THREE.Vector3());
   for(const [i,p] of d.parts.entries()){
@@ -212,15 +235,18 @@ export async function makeViewer(host,d,onPick,onStatus){
    nodes.set(p.id,n);home.set(p.id,n.position.clone());n.userData.info=p;n.userData.rot=n.rotation.clone();
    const bounds=new THREE.Box3().setFromObject(n);
    const c=bounds.getCenter(new THREE.Vector3());
-   const direction=new THREE.Vector3(c.x*.65,c.y*.72,(i/(Math.max(1,d.parts.length-1))-.5)*radius*2.7);
-   if(direction.length()<.05)direction.set(0,0,1);direction.clampLength(radius*.45,radius*1.55);
+   const direction=movement(d,p,n,c,i,radius);
+
    vectors.set(p.id,direction);
    const scale=new THREE.Matrix3().setFromMatrix4(n.parent.matrixWorld);
-   frameBounds(bounds,direction.clone().applyMatrix3(scale));
+   frameBounds(bounds,direction.clone().applyMatrix3(scale),n.userData.role);
   }
   model.traverse(n=>{if(!n.isMesh)return;let a=n;while(a&&!a.userData.info)a=a.parent;
     if(!a)return;const id=a.userData.info.id;n.userData.part=id;
-    const clone=m=>{const mat=m.clone();mats.push({id,mat,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
+    n.castShadow=n.receiveShadow=true;
+    const clone=m=>{const mat=m.clone();
+     if(mat.map)mat.map.anisotropy=4;
+     mats.push({id,mat,glow:mat.emissive?.clone(),intensity:mat.emissiveIntensity,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
     n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material)
   });
   for(const [index,c] of d.connections.entries()){
@@ -233,15 +259,27 @@ export async function makeViewer(host,d,onPick,onStatus){
   onStatus(nodes.size===d.parts.length?(canvas.dataset.renderer==="canvas"?"3D · программный рендер":"3D · GLB"):"В модели сопоставлено деталей: "+nodes.size+" / "+d.parts.length);
  }catch(e){clear();throw e}
  function state(s){
-  const before=amount;
+  const before=amount,prev=mode,wasSolo=solo;
+  solo=s.solo||"";
   mode=s.mode||"outside";amount=s.amount??0;chosen=s.chosen||"";fault=s.fault||"";hidden=new Set(s.hidden||[]);removed=new Set(s.removed||[]);staged=new Set(s.staged||[]);
-  if(preset&&before!==amount)setView(preset);
-  activeConn=s.conn??"";links.visible=mode==="connections";
+  if(precision&&prev!==mode&&preset===null)preset="iso";
+  if(wasSolo&&!solo)preset="iso";
+  if(preset&&(before!==amount||prev!==mode||wasSolo!==solo))setView(preset,firstState);
+  firstState=false;
+  activeConn=s.conn??"";links.visible=mode==="connections"&&!solo;
   for(const line of links.children)line.visible=activeConn===""||Number(activeConn)===line.userData.index;
   paint();wake()
  }
  return {dispose:clear,state,setView,zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
- focus(id){const n=nodes.get(id);if(!n)return;preset=null;const p=new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());targetGoal=p;camGoal=camera.position.clone().sub(controls.target).normalize().multiplyScalar(radius*1.8).add(p);wake()},
+ focus(id){
+  const n=nodes.get(id);if(!n)return;preset=null;
+  const box=new THREE.Box3().setFromObject(n);
+  const p=box.getCenter(new THREE.Vector3()).add(home.get(id)).addScaledVector(vectors.get(id),amount).sub(n.position);
+  const extent=box.getBoundingSphere(new THREE.Sphere()).radius;
+  const distance=Math.max(.68,extent*(solo?1.06:1.55)/(Math.sin(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)));
+  const dir=camGoal?camGoal.clone().sub(targetGoal):camera.position.clone().sub(controls.target);
+  targetGoal=p;camGoal=dir.normalize().multiplyScalar(distance).add(p);wake()
+ },
  color(hex){for(const x of mats)if(x.body)x.mat.color.set(hex);wake()},
  animate(id,clip){const item=clips.find(c=>c.name===(clip||"mechanism-"+id));
    activeClip?.stop();activeClip=null;animPart="";

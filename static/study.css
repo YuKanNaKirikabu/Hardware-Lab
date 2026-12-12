@@ -1,0 +1,56 @@
+/* Detailed study and presentation modes */
+.stage{background:radial-gradient(ellipse at 48% 32%,#fdfcf9 0%,#ecece9 68%,#dcdeda 100%)}
+.stage::before{inset:auto 16% 4.5%;height:8%;background:radial-gradient(ellipse at center,#25283345,transparent 71%);filter:blur(6px)}
+.stage canvas{cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.stage-name,.stage-error{color:#303745;background:#fafbfbe0;border:1px solid #22273a12}
+.stage-name{font:600 10px/1.35 Consolas,monospace;letter-spacing:.04em}
+#enlarge-stage{position:absolute;top:10px;right:11px;z-index:2;background:#fcfcfcdd;color:#424959;border-color:#40465024}
+#enlarge-stage:hover{background:#fff;color:#212337}
+.presets{display:flex;align-items:center;gap:3px;padding:7px;background:#1a1e29;border-bottom:1px solid var(--line)}
+.presets button{border:1px solid transparent;flex:1;background:none;color:#b1b8c8;min-height:32px;font-size:13px;border-radius:6px;white-space:nowrap;padding:4px 6px}
+.presets button:hover{background:#323443}
+.presets button[aria-pressed=true]{background:#373346;color:#f0eaff;border-color:#625979}
+.detail-scene .part-row{gap:2px}
+.detail-scene .part{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.part-row[hidden]{display:none}
+.part-row:has(.part.sel){background:#302e41}
+.part-row:hover{background:#272c39}
+.detail-scene .part .icon{flex-shrink:0}
+.detail-note .text-btn{font-size:12px;margin:6px 12px 0 0}
+#part-search{width:100%;margin:1px 0 10px;font-size:13px;padding:7px 10px;min-height:33px}
+.detail-scene .inspector{padding:12px}
+.detail-scene .section-title{margin-bottom:8px}
+.detail-scene h3{margin:0}
+.detail-scene .inspector .part-list{max-height:clamp(170px,calc(100dvh - 551px),363px)}
+.detail-scene .inspector:has(.detail-note) .part-list{max-height:clamp(123px,calc(100dvh - 610px),280px)}
+.detail-scene .stage{height:clamp(340px,calc(100dvh - 425px),620px)}
+.detail-scene .inspector .hint{font-size:12px}
+.detail-scene .inspector select{font-size:13px}
+.detail-scene .inspector .full{min-height:34px;padding:6px}
+.detail-scene .inspector>label{font-size:12px}
+#connection,#vfault{width:100%;text-overflow:ellipsis}
+body:has(.lab-grid.expanded){overflow:hidden}
+.lab-grid.expanded{position:fixed;inset:0;z-index:20;padding:14px;background:#10131afc;overflow:auto;grid-template-columns:minmax(0,1fr) clamp(254px,23vw,358px)}
+.lab-grid.expanded .viewport-panel{min-height:min(480px,95dvh);height:calc(100dvh - 28px);display:flex;flex-direction:column}
+.lab-grid.expanded .stage{flex:1;min-height:230px;height:auto}
+.lab-grid.expanded .part-list{max-height:calc(100dvh - 332px)}
+.lab-grid.expanded .inspector:has(.detail-note) .part-list{max-height:calc(100dvh - 435px)}
+@media(max-height:790px) and (min-width:851px){
+ .detail-scene .stage{height:clamp(255px,calc(100dvh - 411px),396px)}
+ .detail-scene .stage-help{display:none}
+}
+@media(min-width:651px) and (max-width:970px){
+ .presets button{font-size:11.5px;padding-inline:3px}
+ .detail-scene .inspector{padding:9px}
+}
+@media(max-width:650px){
+ .detail-scene .stage{height:clamp(242px,69vw,340px)}
+ .presets{padding:5px;gap:0}
+ .presets button{font-size:11.5px;padding-inline:3px;white-space:normal}
+ .lab-grid.expanded{grid-template-columns:1fr;padding:6px;display:block}
+ .lab-grid.expanded .viewport-panel{height:calc(100dvh - 12px)}
+ .lab-grid.expanded .inspector{margin-top:8px}
+ .stage-name{font-size:9px}
+ .detail-scene .v-toolbar select{max-width:46%}
+}
