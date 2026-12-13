@@ -96,8 +96,8 @@ function getMap(key){
   }
   return textures.get(key);
 }
-export function exportGLB(filename){
-  const doc={asset:{version:"2.0",generator:"Hardware Lab / HDH study"},scene:0,scenes:[{nodes:[]}],
+export function exportGLB(filename,assembly="hdh"){
+  const doc={asset:{version:"2.0",generator:"Hardware Lab / "+assembly.toUpperCase()+" study"},scene:0,scenes:[{nodes:[]}],
     nodes:[],meshes:[],materials:[],images:[],textures:[],bufferViews:[],accessors:[],animations:[]};
   const blocks=[];let byteOffset=0;
   function put(chunk){
@@ -141,7 +141,7 @@ export function exportGLB(filename){
     const offset=[component.dx||0,component.dy||0,component.z].map(x=>x*SCALE);
     doc.scenes[0].nodes.push(root);
     doc.nodes.push({name,translation:pivot.map(x=>x*SCALE),children:[root+1],
-      extras:{offset,role:component.role,assembly:"hdh",...(component.label?{legend:component.label}:{})}});
+      extras:{offset,role:component.role,assembly,...(component.label?{legend:component.label}:{})}});
     const batch={name:name+"_body",primitives:[]};
     doc.nodes.push({name:name+"_geometry",mesh:doc.meshes.push(batch)-1});
     for(const [m,b] of component.batches){

@@ -4,22 +4,29 @@ export const finishes=[
  ["#24c2bc","Бирюзовый"],["#ffcf39","Жёлтый"],["#646971","Серый"],
  ["#fa7782","Коралловый"],["#4652a2","Синий"]
 ];
-const key="hw.hdh.finish.1";
-export function currentFinish(){
+const palettes={
+ hdh:finishes,
+ agb:[["#594db4","Индиго"],["#e2e4e6","Снежный"],["#252930","Графит"],["#ef9149","Мандарин"],["#88bddd","Ледяной"]],
+ cgb:[["#24afac","Бирюзовый"],["#a4c73a","Киви"],["#bd4262","Ягодный"],["#6549a6","Виноград"],["#f0cf43","Жёлтый"]]
+};
+const storageKey=kind=>"hw."+kind+".finish.1";
+export function currentFinish(kind="hdh"){
+ const key=storageKey(kind);
  try{
   const c=localStorage.getItem(key);
   if(/^#[a-f0-9]{6}$/i.test(c))return c;
  }catch{}
- return finishes[0][0];
+ return palettes[kind][0][0];
 }
 export function paintShell(material,hex){
  const name=material.name;
- if(name==="PC·ABS / turquoise")material.color.set(hex);
+ if(name==="PC·ABS / turquoise"||name==="PC·ABS / resin")material.color.set(hex);
  else if(name==="edge / teal")material.color.set(hex).multiplyScalar(.60);
  else if(name==="soft feet")material.color.set(hex).multiplyScalar(.34);
  else if(name==="gasket")material.color.set(hex).multiplyScalar(.068);
 }
-export function finishPicker(host,changed){
+export function finishPicker(host,changed,kind="hdh"){
+ const key=storageKey(kind),finishes=palettes[kind];
  const strip=document.createElement("div");
  strip.className="hdh-finishes";
  strip.setAttribute("role","group");
@@ -37,5 +44,5 @@ export function finishPicker(host,changed){
  }
  for(const b of presets)b.onclick=()=>pick(b.dataset.finish);
  input.oninput=()=>pick(input.value);
- pick(currentFinish(),false);
+ pick(currentFinish(kind),false);
 }

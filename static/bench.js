@@ -89,7 +89,14 @@ export async function mountBench(root,d,params,onProgress){
   floor.receiveShadow=true;floor.position.z=-.49;scene.add(floor);
  }
  if(renderer.isWebGLRenderer){renderer.toneMappingExposure=.84;scene.environmentIntensity=.59}
- const sockets=addSockets(asset.scene),colors=new Set();
+ const sockets=plan.lite?addSockets(asset.scene):[],colors=new Set();
+ const lcdParts=[];
+ if(!plan.lite)asset.scene.traverse(n=>{
+  const name=n.material?.name;
+  if(!name?.startsWith("lcd_"))return;
+  const tab=["lcd_left","lcd_right"].includes(name);
+  lcdParts.push({mesh:n,y:n.position.y,key:tab?name:"lcd_tail",tab});
+ });
  asset.scene.traverse(n=>{if(n.isMesh)for(const m of [].concat(n.material))colors.add(m)});
  const cleanFinish=finishSurfaces(asset.scene,renderer);
  const parts=new Map(d.parts.map(p=>[p.id,asset.scene.getObjectByName(p.node)]));
@@ -137,7 +144,7 @@ export async function mountBench(root,d,params,onProgress){
   }
  });
  const {place,point}=orbit;
- finishPicker($b(".table-camera"),hex=>{for(const m of colors)paintShell(m,hex);draw()});
+ finishPicker($b(".table-camera"),hex=>{for(const m of colors)paintShell(m,hex);draw()},plan.kind);
  const hint=()=>guided?entries.get(state.next()[0]?.id):null;
  function pose(item){
   const {pivot,home,size,id,slot}=item,s=layout.slots[item.i],xy=state.loose.get(id);
@@ -184,7 +191,7 @@ export async function mountBench(root,d,params,onProgress){
  }
  function resize(){
   w=Math.max(2,mat.clientWidth);h=Math.max(2,mat.clientHeight);
-  layout=layoutFor(entries.size,w/h);
+  layout=layoutFor(entries.size,w/h,plan.kind);
   renderer.setSize(w,h,false);orbit.resize(w,h,layout);
  }
 
@@ -219,6 +226,10 @@ export async function mountBench(root,d,params,onProgress){
   $b("#rack").disabled=!selected||!detached(selected)||!state.loose.has(selected.id);
   $b("#undo-work").disabled=!n;
   mountedService?.update();
+  if(service)for(const {mesh,y,key,tab} of lcdParts){
+   const active=(tab?state.opened:state.pulled).has(key);
+   mesh.position.y=y+(active?(tab?1.54:2.55)/28:0);
+  }
   if(service)for(const [key,{hinge,tail}] of sockets){
    hinge.rotation.x=state.opened.has(key)?1.39:0;
    tail.position.y=state.pulled.has(key)?-2.9:0;
@@ -262,7 +273,8 @@ export async function mountBench(root,d,params,onProgress){
     Math.hypot(x-item.home.x,y-item.home.y)<Math.max(.13,8/scale));
   }
  }
- const inBody=(x,y)=>Math.abs(x)<3.92&&Math.abs(y)<1.9;
+ const [halfWidth,halfHeight]=plan.kind==="cgb"?[1.55,2.52]:plan.kind==="agb"?[2.82,1.67]:[3.92,1.9];
+ const inBody=(x,y)=>Math.abs(x)<halfWidth&&Math.abs(y)<halfHeight;
  function drop(item,x,y){
   begin();
   const tray=hitTray(x,y),body=inBody(x,y),{id,home,size}=item;

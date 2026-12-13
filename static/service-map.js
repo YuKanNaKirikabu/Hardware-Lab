@@ -9,7 +9,7 @@ export const sources=[
 ].map(([title,id,part])=>[title,"https://www.ifixit.com/Guide/Nintendo+Switch+Lite+"+part+"+Replacement/"+id]);
 
 export const tools={
- y:"Y00",jis:"JIS 00",fine:"JIS 000",pick:"Медиатор",blade:"Лопатка",tweezer:"Пинцет · нейлон"
+ y:"Y00",y0:"Y0",y1:"Y1",jis1:"JIS 1",ph1:"PH1",jis:"JIS 00",fine:"JIS 000",pick:"Медиатор",blade:"Лопатка",tweezer:"Пинцет · нейлон"
 };
 export const screws=[];
 function add(owner,tool,length,z,r,coords){
@@ -38,9 +38,40 @@ add("speakerL","fine",4.5,-4.15,.88,[[-93,-36.69]]);
 add("chassis","fine",2.5,1.1,1.36,[[-70,38],[70,38],[70,-38]]);
 add("chassis","fine",6,1.1,1.36,[[-70,-38]]);
 
+
+// CGB and AGB study coordinates, in millimetres. CGB lengths only set
+// the displayed shank and gesture travel, so the tray identifies the group.
+function handheld(advance){
+ const screws=[];
+ function seats(owner,tool,length,points){
+  for(const [x,y,z] of points){
+   const key="bolt_"+owner+"_"+(screws.filter(s=>s.owner===owner).length+1);
+   screws.push({owner,key,kind:"screw",tool,length,x,y,z,r:1.75,side:0,nominal:!advance});
+  }
+ }
+ if(advance){
+  seats("shell","y0",9.4,[[-61,19,-7.42],[61,19,-7.42],[-35,34,-7.42],[35,34,-7.42],[-44,-28,-7.42],[44,-28,-7.42]]);
+  seats("shell","jis1",8.5,[[0,1.65,-3.93]]);
+  seats("board","jis1",7,[[47,18,.47],[-46,18,.47],[-17,-32,.47]]);
+ }else{
+  seats("shell","y1",9,[[-32.5,59,-7.42],[32.5,59,-7.42],[-32.5,-3,-7.42],[32.5,-3,-7.42],[-25,-54,-3.93],[25,-54,-3.93]]);
+  seats("board","ph1",6,[[-33,-33,.47],[33,-33,.47],[0,-36,.47]]);
+ }
+ const y=advance?30:49;
+ const locks=[[-1,16,"Левый язычок"],[1,-16,"Правый язычок"],[0,0,"Шлейф дисплея"]]
+  .map(([tab,x,label])=>({owner:"board",kind:"zif",key:"lcd_"+(tab<0?"left":tab>0?"right":"tail"),x,y,z:-1.6,label,sliding:true,tab}));
+ const sources=advance?[["Дисплей и корпус AGB","https://www.ifixit.com/Guide/Game+Boy+Advance+LCD+Screen+Replacement/2002"]]:
+  [["Материнская плата CGB","https://www.ifixit.com/Guide/Game+Boy+Color+Motherboard+Replacement/12743"]];
+ return {screws,locks,sources};
+}
+export const handhelds={agb:handheld(true),cgb:handheld(false)};
+export function sizeLabel(s){
+ return s.nominal?(s.owner==="shell"?"Корпус":"Плата"):String(s.length).replace(".",",")+" мм";
+}
+
 // Both the GLB and the tool close-up cut the same recessed drive.
 export function drivePath(tool,radius){
- const arms=tool==="y"?3:4,points=[];
+ const arms=tool.startsWith("y")?3:4,points=[];
  for(let i=0;i<arms;i++){
   const a=i*2*Math.PI/arms+.28;
   for(const [r,offset] of [[.25,-Math.PI/arms],[.66,-.19],[.66,.19]]){

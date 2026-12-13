@@ -1,9 +1,8 @@
 import * as T from "three";
 import {motionFor} from "./motion.js";
-import {drivePath,tools} from "./service-map.js";
+import {drivePath,tools,sizeLabel} from "./service-map.js";
 
 const clamp=T.MathUtils.clamp;
-const mm=n=>String(n).replace(".",",")+" мм";
 const step=.4;
 
 // The selected GLB mesh is temporarily parented to a spindle in the
@@ -108,7 +107,7 @@ export function driverStation({mat,scene,camera,orbit,entries,draw,attached,unit
  function ready(){
   if(!active||orbit.flying)return false;
   const {a,length,check,note}=active;
-  if(a.op==="tighten"&&!length){say("Сначала выберите длину винта в лотке.",true);return false}
+  if(a.op==="tighten"&&!length){say("Сначала выберите винт в лотке.",true);return false}
   const error=check(a.op,length);
   if(error){say(error,true);return false}
   say(note);return true;
@@ -133,12 +132,12 @@ export function driverStation({mat,scene,camera,orbit,entries,draw,attached,unit
   active={a,check,done,joint,restore,note,length:out||choices.length===1?a.length:null,drill};
   strip.hidden=false;
   $("strong").textContent=label;
-  $(".bolt-info span").textContent=tools[a.tool]+(help?" · "+mm(a.length):"");
+  $(".bolt-info span").textContent=tools[a.tool]+(help?" · "+sizeLabel(a):"");
   $("i").textContent=help?dir:"";
   parts.replaceChildren();
-  if(!out)for(const [n,qty] of choices){
+  if(!out)for(const [n,qty,group] of choices){
    const b=document.createElement("button");
-   b.className="btn";b.dataset.mm=n;b.textContent=mm(n)+" ×"+qty;
+   b.className="btn";b.dataset.mm=n;b.textContent=(group||sizeLabel(a))+" ×"+qty;
    b.setAttribute("aria-pressed",active.length===n);
    b.onclick=()=>{
     if(!active)return;
@@ -148,7 +147,7 @@ export function driverStation({mat,scene,camera,orbit,entries,draw,attached,unit
    };
    parts.append(b);
   }
-  say(active.length?note:"Выберите длину винта в лотке.");
+  say(active.length?note:"Выберите винт в лотке.");
   value=0;tip=joint.move(out?0:1);
   const offset=new T.Quaternion().setFromEuler(new T.Euler(a.side?(a.side===1?.26:-.26):.24,.19,0,"YXZ"));
   const rotation=joint.root.quaternion.clone().multiply(offset);

@@ -1,7 +1,8 @@
 // HDH-001. Original dimensional study of the first Switch Lite hardware revision.
 // Positions are approximate. The solder mask and component markings are illustrative.
 import * as T from "../static/vendor/three/three.module.min.js";
-import {screws,drivePath} from "../static/service-map.js";
+import {screws} from "../static/service-map.js";
+import {fastener} from "./fastener.mjs";
 import {parts,add,mat,part,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
 import {preview} from "./studio.mjs";
 
@@ -20,21 +21,6 @@ const mint=mat("PC·ABS / turquoise","#24c2bc",.47,.016,"matte"),
   resin=mat("epoxy","#272b30",.54,.06,"matte"), tealDark=mat("soft feet","#12746e",.53),
   red=mat("wire / positive","#c8443b",.44), blue=mat("wire / data","#4672aa",.47);
 const PI=Math.PI, RAD=PI/180;
-function fastener(s){
-  const o=parts.get(s.owner);
-  const finish=mat(s.key,s.tool==="y"?"#646c73":"#d6d9d9",.25,.84);
-  const face=new T.Shape();
-  face.absarc(0,0,s.r-.045,0,2*PI,false);
-  const recess=new T.Path(drivePath(s.tool,s.r).map(([x,y])=>new T.Vector2(x,y)));
-  recess.closePath();face.holes.push(recess);
-  const g=new T.ExtrudeGeometry(face,{depth:.30,bevelEnabled:true,bevelThickness:.062,
-    bevelSize:.045,bevelSegments:2,curveSegments:12});
-  // The black socket remains visible when this independently rendered
-  // fastener is lifted from the parent module on the service bench.
-  const {x,y,z,side}=s;
-  disk(o,dark,x,y,z,s.r*1.075,.15,side?"y":"z",26);
-  add(o,finish,g,x,y+side*.08,z-(side?0:.08),[side?-side*PI/2:PI,0,0]);
-}
 function mount(o,x,y,z,r=1.6){
   disk(o,gold,x,y,z,r,.09,"z",20);disk(o,dark,x,y,z-.07,r*.59,.1,"z",20);
 }
@@ -444,7 +430,7 @@ for(const [x,y] of [[-14.4,29],[27.91,31],[63,25.7],[-55,-30],[-16,-26],[23,-27]
 }
 stamp(shield,"HDH",5,15,-5.65,1.36,5.77,.25,graphite);
 
-for(const seat of screws)fastener(seat);
+for(const seat of screws)fastener(seat,dark);
 
 const stem="static/assets/models/nintendo-switch-lite-hdh";
 exportGLB(stem+".glb");

@@ -174,6 +174,19 @@ class HardwareLabTests(unittest.TestCase):
                        input=json.dumps(lite).encode(), check=True, timeout=60)
         subprocess.run(["node", str(ROOT / "tests" / "camera.mjs")], check=True, timeout=30)
 
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста консолей")
+    def test_gameboy_workbenches(self):
+        cards = [d for d in self.devices if d["slug"] in ("game-boy-advance", "game-boy-color")]
+        self.assertEqual(len(cards), 2)
+        for card in cards:
+            with self.subTest(slug=card["slug"]):
+                ids = {p["id"] for p in card["parts"]}
+                self.assertEqual(ids, {c[k] for c in card["connections"] for k in ("a", "b")})
+                self.assertTrue(all(len(f["readings"]) >= 3 for f in card["faults"]))
+                self.assertEqual(len(card["faults"]), 6 if card["slug"] == "game-boy-advance" else 5)
+        subprocess.run(["node", str(ROOT / "tests" / "gameboy.mjs")],
+                       input=json.dumps(cards).encode(), check=True, timeout=30)
+
     def test_lite_diagnosis(self):
         d = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
         self.assertEqual(len(d["faults"]), 14)
@@ -206,7 +219,7 @@ class HardwareLabTests(unittest.TestCase):
                     self.assertTrue(final["correct"] and final["complete"])
                     count += 1
                     self.assertEqual(len(c.get("/api/profile").json()["attempts"]), count)
-            self.assertEqual(count, 17)
+            self.assertEqual(count, 28)
 
     def test_editor_upload_and_revision(self):
         server = self.server

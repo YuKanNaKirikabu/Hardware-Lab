@@ -1,17 +1,19 @@
 import {$,$$,icon,esc,modesLink} from "./common.js";
 import {driverStation} from "./driver.js";
 import {makeInspection} from "./inspection.js";
-import {tools,screws,sources} from "./service-map.js";
+import {tools,sizeLabel} from "./service-map.js";
 import {verbs,servicePlan,jointDrill} from "./service.js";
 
-const mm=n=>String(n).replace(".",",")+" мм";
-const outcomes={driver:"Инструмент не подходит. Проверьте профиль и размер.",length:"Длина не соответствует этому гнезду. Винт остался в лотке.",action:"Неверное движение. Проверьте текущее положение крепления.",locked:"Сначала освободите или закрепите узел.",order:"Нарушена последовательность действий.",rotation:"Деталь развёрнута.",position:"Посадочное место не совпадает."};
+const outcomes={driver:"Инструмент не подходит. Проверьте профиль и размер.",length:"Винт не подходит к этому гнезду. Винт остался в лотке.",action:"Неверное движение. Проверьте текущее положение крепления.",locked:"Сначала освободите или закрепите узел.",order:"Нарушена последовательность действий.",rotation:"Деталь развёрнута.",position:"Посадочное место не совпадает."};
 const stats={driver:"Инструмент",length:"Длина винта",action:"Движение",locked:"Крепление",order:"Порядок",rotation:"Поворот",position:"Положение"};
 const names={screw:"Винт",clip:"Защёлка",zif:"Разъём ZIF",coax:"Коаксиал",socket:"Разъём",exchange:"Контрольная замена"};
 const options={clip:["unclip","clip"],zif:["open","close","out","into"],socket:["unplug","plug"],coax:["unplug","plug"],exchange:["replace"]};
-const bins=[...new Set(screws.map(s=>s.length))].sort((a,b)=>a-b);
+
 
 export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,place,scene,camera,orbit,draw}){
+ const {screws,sources,locks}=get().course.kit;
+ const bins=[...new Set(screws.map(s=>s.length))].sort((a,b)=>a-b);
+ const mm=n=>sizeLabel(screws.find(s=>s.length===n));
  const mat=$(".work-mat",bench);
  mat.insertAdjacentHTML("beforeend",'<div class="service-marks"></div>');
  const layer=$(".service-marks",mat);
@@ -39,9 +41,13 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   dlg.classList.toggle("tray-only",!preview);
   if(!dlg.open)dlg.showModal();
  }
+ function movementName(a,op){
+  if(a.sliding&&a.tab)return op==="open"?"Выдвинуть язычок":"Задвинуть язычок";
+  return verbs[op];
+ }
  function instruction(a){
   const help=a.tool==="hand"?"":" · "+tools[a.tool]+(a.op==="tighten"?" · "+mm(a.length):"");
-  return verbs[a.op]+help;
+  return movementName(a,a.op)+help;
  }
  function tray(){
   return '<div class="lengths">'+bins.map(n=>
@@ -73,10 +79,10 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   openPanel("Лоток крепежа","Снято · "+(screws.length-s.secured.size)+" из "+screws.length,false);
   panel.innerHTML=tray()+'<h4>Разбор ошибок</h4><div class="attempts">'+
    (errors.length?errors.map(([kind,n])=>'<span>'+stats[kind]+' · '+n+'</span>').join(""):"Ошибок пока нет")+'</div>'+
-   '<p>По типу и длине крепёж подобран для учебной модели. Координаты отверстий и распределение винтов разной длины приблизительные.</p>'+
+   '<p>'+(plan.kind==="cgb"?"Винты отмечены по узлу. Длина стержня в 3D условная.":"Координаты отверстий и распределение винтов разной длины приблизительные.")+'</p>'+
    '<div class="guide-refs">'+sources.map(([label,href])=>'<a target="_blank" rel="noopener noreferrer" href="'+href+'">'+label+' ↗</a>').join("")+'</div>';
  }
- const drillNames={zif:"Шлейф и фиксатор ZIF",screw:"Винт и отвёртка",coax:"Антенный кабель",socket:"Разъём питания",clip:"Защёлка крышки"};
+ const drillNames=locks[0].sliding?{zif:"Шлейф и два язычка",screw:"Винт и отвёртка"}:{zif:"Шлейф и фиксатор ZIF",screw:"Винт и отвёртка",coax:"Антенный кабель",socket:"Разъём питания",clip:"Защёлка крышки"};
  function drills(result){
   openPanel("Работа с креплениями","Отдельная тренировка",false);
   panel.innerHTML=(result?'<p class="work-message">'+esc(result)+'</p>':"")+
@@ -86,7 +92,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
  }
  function practice(kind){
   if(!Object.hasOwn(drillNames,kind)||busy)return;
-  const sequence=jointDrill(kind);
+  const sequence=jointDrill(kind,plan.kind);
   open(sequence[0],{sequence,n:0,errors:0});
  }
  const hints={
@@ -108,7 +114,7 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   if(a.kind==="screw"){
    if(dlg.open)dlg.close();
    station.open({a,drill,head:meshes.get(a.key),label:step+badge(a),help,
-    choices:drill?[[a.length,1]]:bins.map(n=>[n,count(n)]).filter(([,n])=>n),
+    choices:drill?[[a.length,1]]:bins.map(n=>[n,count(n),mm(n)]).filter(([,n])=>n),
     check(op,length){
      if(drill){if(op===a.op)return;drill.errors++;return outcomes.action}
      const error=get().check(a.key,a.tool,op,length);
@@ -129,14 +135,15 @@ export function serviceControls({bench,entries,d,plan,guided,get,changed,begin,p
   }
   openPanel(badge(a),step+names[a.kind],!swap);
   independent=!!drill;
-  const methods=options[a.kind].map(op=>
-   '<button class="btn" data-op="'+op+'">'+verbs[op]+'</button>').join("");
+  const ops=a.sliding?(a.tab?["open","close"]:["out","into"]):options[a.kind];
+  const methods=ops.map(op=>
+   '<button class="btn" data-op="'+op+'">'+movementName(a,op)+'</button>').join("");
   panel.innerHTML=swap?
    '<p>Снятый модуль отправится на проверку. На его место в лотке попадёт исправный модуль. Соберите устройство обратно.</p><div class="service-actions">'+methods+'</div>':
    '<h4>Инструмент</h4><div class="service-tools">'+Object.entries(tools).filter(([id])=>["pick","blade","tweezer"].includes(id)).map(([id,t])=>
     '<button data-tool="'+id+'" aria-pressed="'+(driver===id)+'">'+t+'</button>').join("")+'</div>'+
    '<div class="gesture-info"><strong>'+(help?instruction(a):"Ручная операция")+'</strong><p>'+
-   (help?hints[a.op]:"Выберите инструмент и переместите крепление в нужную сторону.")+'</p>'+
+   (help?(a.sliding&&a.tab?(a.op==="open"?"Сдвиньте язычок параллельно плате к шлейфу. Не поддевайте его вверх.":"Верните язычок к корпусу разъёма, удерживая ленту ровно."):hints[a.op]):"Выберите инструмент и переместите крепление в нужную сторону.")+'</p>'+
    '<div class="gesture-track"><i></i></div></div>'+
    '<details class="alt-actions"><summary>Управление кнопками</summary><div class="service-actions">'+methods+'</div></details>';
   panel.insertAdjacentHTML("beforeend",'<p class="work-message" role="status"></p>');

@@ -43,7 +43,7 @@ const handheld={shell:-1.22,shield:-.85,power:-.5,board:-.12,cooling:-.67,slot:.
   screen:.62,buttons:.62,joycons:.62};
 export function movement(device,part,node,point,index,radius){
   const offset=node.userData.offset;
-  if(node.userData.assembly==="hdh"&&Array.isArray(offset)&&offset.length===3&&
+  if(["hdh","agb","cgb"].includes(node.userData.assembly)&&Array.isArray(offset)&&offset.length===3&&
      offset.every(x=>Number.isFinite(x)&&Math.abs(x)<12))return new THREE.Vector3(...offset);
   if(["hybrid","fold","battery"].includes(device.profile)&&Object.hasOwn(handheld,part.id)){
     // Controls and display stay registered to the same face without lateral drift.

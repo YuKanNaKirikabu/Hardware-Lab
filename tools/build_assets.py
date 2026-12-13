@@ -325,7 +325,11 @@ def make_audio(path,kind,position=0):
 def main():
     root=ROOT/"static/assets"
     for folder in ("models","covers","audio"):(root/folder).mkdir(parents=True,exist_ok=True)
+    from gameboy import build as build_gameboys
+    build_gameboys()
     for d in seed_devices():
+        if d["slug"] in ("game-boy-advance", "game-boy-color"):
+            continue
         if d["slug"]=="nintendo-switch-lite":
             from lite import build as build_lite
             build_lite()

@@ -3,6 +3,7 @@ import {autoDirection,fitsView,movement,studioLight,finishSurfaces} from "./stud
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
+import {modelKind} from "./practice.js";
 import {paintShell} from "./finishes.js";
 import {addSockets} from "./sockets.js";
 
@@ -115,7 +116,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Трёхмерная модель "+d.title);
  host.prepend(canvas);
  const renderer=createRenderer(canvas);
- const precision=d.model.endsWith("-hdh.glb");
+ const kind=modelKind(d),precision=!!kind;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(precision?26:36,1,.014,200),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.15;controls.maxDistance=60;controls.minDistance=.5;
  scene.add(new THREE.HemisphereLight(0xfffaf7,0xb7c5dd,precision?.52:.78));
@@ -293,7 +294,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   const source=await sceneSource(d.model,aborter.signal);
   if(!host.isConnected){clear();return null}
   const asset=await loader.parseAsync(source,"");if(!host.isConnected){clear();return null}
-  model=asset.scene;if(precision)addSockets(model);clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
+  model=asset.scene;if(kind==="hdh")addSockets(model);clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
   const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error("Сцена без геометрии");
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);
   const wrapper=new THREE.Group();scene.add(wrapper);wrapper.add(model);wrapper.position.copy(center).multiplyScalar(-1);

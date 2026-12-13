@@ -1,4 +1,7 @@
 import {$,$$,esc,option,icon,modesLink} from "./common.js";
+import {gameBoyLayout} from "./gameboy-layout.js";
+import {handhelds} from "./service-map.js";
+import {modelKind} from "./practice.js";
 import {makeViewer} from "./viewer.js";
 
 // Centres and footprints in millimetres, in the same frame as tools/lite.mjs.
@@ -42,15 +45,48 @@ function plan(board,chosen,related){
  return svg+'<text x="79" y="11" fill="#354541" font-size="3.1">HDH-001</text><text x="79" y="15" font-size="2.2" fill="#58716e">MAIN PCB</text></svg>';
 }
 
+function gameBoyPlan(d,code,chosen,related){
+ const {region,pads}=gameBoyLayout(code);
+ const tint=id=>id===chosen?"active":related.has(id)?"linked":"";
+ const bounds=code==="agb"?"-74 -44 148 88":"-44 -63 88 128";
+ // Looking from the back reverses model X. SVG Y also points down the page.
+ const path=region.map(([x,y])=>[-x,-y].join(",")).join(" ");
+ let svg='<svg viewBox="'+bounds+'" role="group" aria-label="План платы '+code.toUpperCase()+' со стороны крышки">'+
+  '<defs><pattern id="grid" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4V0H4" fill="none" stroke="#799691" stroke-width=".08"/></pattern></defs>'+
+  '<polygon points="'+path+'" data-chip="board" class="'+tint("board")+'" fill="#d0e0d9" stroke="#497065" stroke-width=".45"/>'+
+  '<polygon points="'+path+'" pointer-events="none" fill="url(#grid)"/>';
+ const [cpu,ram,power,slot,link,audio,spk,lcd]=pads;
+ for(const [a,b,type,n] of [[cpu,ram,"Данные",5],[cpu,slot,"Данные",4],[cpu,lcd,"Данные",4],[power,cpu,"Питание",2],[cpu,link,"Сигнал",2],[audio,spk,"Сигнал",2]]){
+  const stroke=ink[type];
+  for(let i=0;i<n;i++){
+   const k=i*.74,mid=-(a[2]+b[2])/2+k;
+   svg+='<path pointer-events="none" fill="none" stroke="'+stroke+'" stroke-width=".33" d="M'+(-a[1]+k)+' '+(-a[2])+'V'+mid+'H'+(-b[1]+k)+'V'+(-b[2])+'"/>';
+  }
+ }
+ for(const s of handhelds[code].screws.filter(s=>s.owner==="board")){
+  svg+='<circle cx="'+(-s.x)+'" cy="'+(-s.y)+'" r="1.52" fill="#f3f5ef" stroke="#c7923b" stroke-width=".83"/>';
+ }
+ for(const [id,x,y,w,h,label] of pads){
+  const name=d.parts.find(p=>p.id===id).name;
+  svg+='<g transform="translate('+(-x)+' '+(-y)+')" tabindex="0" role="button" aria-label="'+esc(name)+'" data-chip="'+id+'" class="'+tint(id)+'"><title>'+esc(name)+'</title>';
+  if(id!=="speaker")for(const side of [-1,1])for(let i=1;i<Math.floor(w);i++){
+   svg+='<rect x="'+(i-w/2-.23)+'" y="'+(side*h/2-.83)+'" width=".46" height="1.66" fill="#ba773b"/>';
+  }
+  svg+='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" rx="'+(id==="speaker"?9:.7)+'" fill="#27423f" stroke="#e8f4eb" stroke-width=".3"/>'+
+    '<text text-anchor="middle" y=".72" font-size="'+(id==="soc"?3:2)+'" fill="white">'+label+'</text></g>';
+ }
+ return svg+'</svg>';
+}
+
 export async function mountCircuit(root,d,params){
- const lite=d.model.endsWith("-hdh.glb");
+ const code=modelKind(d),gb=code==="agb"||code==="cgb",precise=!!code;
  const name=id=>d.parts.find(p=>p.id===id)?.name||id;
  const nodes=new Set(d.connections.flatMap(c=>[c.a,c.b]));
- const isBoard=id=>["board","daughter",...footprints.map(p=>p[0])].includes(id);
- let chosen=d.parts.some(p=>p.id===params.get("part"))?params.get("part"):lite?"soc":d.connections[0]?.a||d.parts[0].id;
- let map=lite&&isBoard(chosen)&&chosen!=="daughter",view;
+ const isBoard=id=>gb?gameBoyLayout(code).pads.some(([key])=>key===id):["board","daughter",...footprints.map(p=>p[0])].includes(id);
+ let chosen=d.parts.some(p=>p.id===params.get("part"))?params.get("part"):precise?"soc":d.connections[0]?.a||d.parts[0].id;
+ let map=precise&&isBoard(chosen)&&chosen!=="daughter",view;
  root.innerHTML='<section class="case-head"><label>Выбранный узел<select id="net-node">'+d.parts.map(p=>option(p.id,p.name,chosen)).join("")+'</select></label>'+
-  (lite?'<button class="btn" id="board-plan">План платы</button>':'')+'<button class="btn" id="net-plan">Связи узла</button><a id="open-node" class="btn">'+icon("cube")+' Открыть в 3D</a></section>'+
+  (precise?'<button class="btn" id="board-plan">План платы</button>':'')+'<button class="btn" id="net-plan">Связи узла</button><a id="open-node" class="btn">'+icon("cube")+' Открыть в 3D</a></section>'+
   '<div class="net-grid"><section class="viewport-panel"><div id="net-map"></div><div class="net-credit"></div></section>'+
   '<section class="viewport-panel"><div class="stage"><div class="stage-name" id="renderstate">Загружаем 3D…</div></div><div class="net-tools"><button class="btn" id="focus-net">Приблизить узел</button><button class="btn" id="reset-net">Общий вид</button></div></section></div>'+
   '<section class="panel net-list"><h3></h3><p></p><div id="net-links"></div></section>';
@@ -72,7 +108,7 @@ export async function mountCircuit(root,d,params){
   const host=el("#net-map");
   host.className=map?"layout-pcb":"logic-net";
   if(map){
-   host.innerHTML=plan(d,id,related);
+   host.innerHTML=gb?gameBoyPlan(d,code,id,related):plan(d,id,related);
    el(".net-credit").textContent="Основная плата со стороны крышки. Корпуса привязаны к 3D-модели. Разводка условная.";
   }else{
    const lane=(incoming)=>'<div class="net-lane">'+incident.filter(c=>incoming?c.b===id:c.a===id).map(c=>
@@ -86,14 +122,14 @@ export async function mountCircuit(root,d,params){
    b.onclick=()=>focus(linked);
    if(b.dataset.chip)b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();focus(linked)}};
   });
-  const inner=["chassis","pads","leftEncoder","rightEncoder","lcdFlex","flex","harness"].includes(id);
-  const mode=!lite?"exploded":isBoard(id)?"board":inner?"exploded":id==="shield"?"outside":d.parts.find(p=>p.id===id)?.internal?"inside":"outside";
+  const inner=["chassis","pads","leftEncoder","rightEncoder","lcdFlex","flex","harness","padAB","padD","ribbon","aaTop","aaBottom"].includes(id);
+  const mode=!precise?"exploded":isBoard(id)?"board":inner?"exploded":id==="shield"?"outside":d.parts.find(p=>p.id===id)?.internal?"inside":"outside";
   view?.state({mode,chosen,amount:mode==="exploded"?.72:0,hidden:map?["daughter","leftEncoder","rightEncoder"]:id==="shield"?["shell"]:[]});
   view?.setView(map?"pcb":["shell","shield"].includes(id)?"back":"iso",true);
  }
  el("#net-node").onchange=e=>focus(e.target.value);
  el("#net-plan").onclick=()=>focus(chosen,false);
- if(lite)el("#board-plan").onclick=()=>focus(isBoard(chosen)&&chosen!=="daughter"?chosen:"soc",true);
+ if(precise)el("#board-plan").onclick=()=>focus(isBoard(chosen)&&chosen!=="daughter"?chosen:"soc",true);
  el("#focus-net").onclick=()=>view?.focus(chosen);
  el("#reset-net").onclick=()=>focus(chosen);
  focus(chosen);

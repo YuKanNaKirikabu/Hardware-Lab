@@ -22,8 +22,8 @@ export async function mountCases(root,d,params){
   if(confirmed||!el("#suspect"))return;
   chosen=id;el("#suspect").value=id;
   if(changeView){
-   const board=["board","soc","ram","flash","pmic","codec","radio","usb","microSD","daughter"].includes(id);
-   const inner=["pads","leftEncoder","rightEncoder","lcdFlex","flex","chassis","harness"].includes(id);
+   const board=["board","soc","ram","flash","pmic","codec","radio","usb","microSD","daughter","ports","speaker"].includes(id)||id==="slot"&&d.profile==="battery";
+   const inner=["pads","leftEncoder","rightEncoder","lcdFlex","flex","chassis","harness","padD","padAB","ribbon","aaTop","aaBottom"].includes(id);
    show(board?"board":inner?"exploded":d.parts.find(p=>p.id===id)?.internal?"inside":"outside");
    if(id==="shell")view?.setView("back");
   }else show();

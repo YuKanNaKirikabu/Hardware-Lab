@@ -1,12 +1,13 @@
 import {$,$$,ctx,esc,icon,api,cat,option,modal,tile,toast,modesLink,isFav} from "./common.js";
 
+import {modelKind} from "./practice.js";
 import {currentFinish,finishPicker} from "./finishes.js";
 
 const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатория"],circuit:["chip","Схема"],steps:["layers","Разборка и сборка"],faults:["tools","Диагностика"],care:["book","Уход"],quiz:["quiz","Тест"]};
 const views={outside:"Внешний вид",inside:"Изнутри",exploded:"Разнесённый вид",connections:"Соединения",faults:"Неисправности"};
 const titleOf=(d,id)=>d.parts.find(p=>p.id===id)?.name||id;
 export function openLab(main,d,requested,params){
- const precise=d.model.endsWith("-hdh.glb");
+ const kind=modelKind(d),precise=!!kind,gb=kind==="agb"||kind==="cgb";
  const tab=Object.hasOwn(tabs,requested)?requested:"overview";const category=cat(d.category);
  let view=null,alive=true,auto=null,player=null,audioContext=null,chosen="",hidden=new Set(),mode=tab==="faults"?"faults":"outside",amount=0,conn="",faultIndex=0,phase=0,qindex=0,answers={},score=null;
  let solo="",search="";
@@ -15,10 +16,15 @@ export function openLab(main,d,requested,params){
  const boardIds=new Set(["board","soc","ram","flash","pmic","codec","radio","usb","microSD","daughter"]);
  function reveal(id){
   if(!precise)return;
-  if(id==="shell"){mode="outside";$("#angle").value="back";amount=0}
+  if(gb&&["door","aaTop","aaBottom","shell"].includes(id)){
+   mode="outside";$("#angle").value="back";amount=0;
+   if(id!=="door")hidden.add("door");
+   if(id==="shell"){hidden.add("aaTop");hidden.add("aaBottom")}
+  }
+  else if(id==="shell"){mode="outside";$("#angle").value="back";amount=0}
   else if(id==="shield"){mode="outside";hidden.add("shell");$("#angle").value="back";amount=0}
-  else if(boardIds.has(id)){mode="board";amount=0;$("#angle").value="iso"}
-  else if(["chassis","pads","leftEncoder","rightEncoder"].includes(id)){mode="exploded";amount=.93;$("#angle").value="iso"}
+  else if(boardIds.has(id)||gb&&["slot","speaker","ports"].includes(id)){mode="board";amount=0;$("#angle").value="iso"}
+  else if(["chassis","pads","leftEncoder","rightEncoder","padD","padAB","ribbon"].includes(id)||gb&&id==="screen"){mode="exploded";amount=.93;$("#angle").value="iso"}
   else{mode=d.parts.find(p=>p.id===id)?.internal?"inside":"outside";amount=0;$("#angle").value="iso"}
  }
  function switchMode(next){
@@ -61,6 +67,7 @@ export function openLab(main,d,requested,params){
   if(solo)view?.focus(id)
  }
  function interactions(){
+  if(gb)return ["buttons","keyB","dpad","menu",...(kind==="agb"?["leftShoulder","rightShoulder"]:[])];
   if(precise)return ["cooling","buttons","keyB","keyX","keyY","dpad","leftStick","rightStick","menu"];
   const m=d.profile;
   const base={pad:["sticks","triggers","buttons"],guitar:["tuners","bridge","selector","controls"],keyboard:["caps","switches"],switch:["stem"],hybrid:["buttons","cooling"],fold:["buttons"],battery:["buttons"],disc:["drive"],tower:["gpu","power","ram"],module:["module"]}[m]||[];
@@ -247,7 +254,7 @@ export function openLab(main,d,requested,params){
   const box=$("#extras");
   if(!box)return;
   if(precise&&tab!=="overview"){
-   finishPicker(box,hex=>{color=hex;view?.color(hex)});
+   finishPicker(box,hex=>{color=hex;view?.color(hex)},kind);
    return;
   }
   if(!d.colors.length&&!d.audio.length)return;
@@ -263,7 +270,7 @@ export function openLab(main,d,requested,params){
   if($("#sample",box)){$("#sample").onchange=e=>{audioIndex=Number(e.target.value);view?.animate(d.profile==="guitar"?"selector":d.profile==="switch"?"stem":"caps");playAudio()};$("#listen").onclick=playAudio}
   if($("#vol",box)){$("#vol").oninput=e=>{volume=e.target.value/100;if(player)player.volume=volume};$("#tone").oninput=e=>{tone=e.target.value/100;if(player?.labFilter)player.labFilter.frequency.value=400+tone*10500}}
  }
- top();if(precise)color=currentFinish();else if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
+ top();if(precise)color=currentFinish(kind);else if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
  const body=$("#lab-body");
  function exercise(module){
   let dispose;

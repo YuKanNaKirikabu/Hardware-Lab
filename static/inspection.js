@@ -85,7 +85,7 @@ export function makeInspection(canvas){
   const zif=a.kind==="zif",coax=a.kind==="coax",clip=a.kind==="clip";
   const opening=["open","out","unplug","unclip"].includes(a.op);
   const hinged=zif&&(a.op==="open"||a.op==="close");
-  const moving=new T.Group(),bar=new T.Group();body.add(moving,bar);
+  const moving=new T.Group(),bar=new T.Group(),other=new T.Group();body.add(moving,bar,other);
   if(clip){
    block(body,caseMat,0,-3.23,.25,18,6.1,.7);
    block(body,caseMat,0,-.58,1.15,18,.77,1.6);
@@ -118,8 +118,19 @@ export function makeInspection(canvas){
    }
    block(moving,amber,0,-4.41,.25,8,9.45,.16);
    block(moving,plastic,0,-1.61,.39,8,.112,.046);
+   if(a.sliding){
+    for(const side of [-1,1]){
+     const keeper=side===-a.tab?bar:other;
+     block(keeper,dark,side*4.06,-.25,.04,.68,2.1,.55);
+     block(keeper,dark,side*4.19,-1.23,.12,1.02,.52,.67);
+     block(keeper,metal,side*4.19,-1.46,.48,.69,.08,.07);
+    }
+    block(body,plastic,0,.53,.86,7.6,1.16,.39);
+    other.position.set(0,.28-(a.tab===-1?0:1.04),.84);
+   }else{
    block(bar,dark,0,-.6,.02,7.8,1.24,.4);
    block(bar,metal,0,-1.21,.17,7.61,.1,.11);
+   }
    bar.position.set(0,.28,.84);
   }else{
    board();
@@ -137,6 +148,9 @@ export function makeInspection(canvas){
   grip=hinged?bar:moving;
   anchor=new T.Vector3(0,hinged?-1.12:zif?-1.81:clip?.52:0,hinged?.24:zif?.42:clip?1.42:.56);
   axis=hinged?new T.Vector3(0,.94,1.17):zif?new T.Vector3(0,-3.1,0):new T.Vector3(0,clip?.51:0,clip?2.5:3.53);
+  if(a.sliding&&hinged){
+   anchor.set(-a.tab*4.19,-1.24,.46);axis.set(0,-1.04,0);
+  }
   if(!opening)axis.negate();
   if(zif){
    bit=new T.Group();grip.add(bit);bit.visible=false;
@@ -146,7 +160,7 @@ export function makeInspection(canvas){
     edge.moveTo(-.63,0);edge.lineTo(.63,0);edge.lineTo(1,-2.36);
     edge.lineTo(1,-9);edge.lineTo(-1,-9);edge.lineTo(-1,-2.36);edge.closePath();
     mesh(bit,new T.ExtrudeGeometry(edge,{depth:.28,bevelEnabled:true,bevelSize:.05,bevelThickness:.062,bevelSegments:2}),nylon);
-    bit.position.set(1.47,-1.21,.04);
+    bit.position.set(a.sliding?-a.tab*4.19:1.47,-1.21,a.sliding?.5:.04);
     bit.rotation.set(-.37,.1,.42);
    }else{
     for(const z of [-1,1]){
@@ -156,17 +170,19 @@ export function makeInspection(canvas){
     bit.position.set(3.52,-1.95,.32);bit.rotation.z=.92;
    }
   }
-  span=clip?9.5:zif?11.2:10.1;
+  span=clip?9.5:a.sliding?12.8:zif?11.2:10.1;
   return t=>{
    const u=opening?t:1-t;
    if(zif){
     const hinge=a.op==="open"||a.op==="close";
-    bar.rotation.x=-(hinge?u:1)*1.39;
+    if(a.sliding)bar.position.y=.28-(hinge?u:1)*1.04;
+    else bar.rotation.x=-(hinge?u:1)*1.39;
     if(hinged&&bit)bit.rotation.x=-.37-bar.rotation.x*.86;
     moving.position.y=hinge?0:-u*3.1;
    }else if(clip)moving.position.set(0,.51*u,2.5*u);
    else moving.position.z=.87+u*3.53;
-   frameAt(zif?.55:1.55,0,zif?.68:.88);
+   // Sliding locks face the top of the handheld. Keep left/right in rear-view order.
+   frameAt(zif?.55:1.55,a.sliding?Math.PI:0,zif?.68:.88);
   };
  }
  function frameAt(z,rotation,tilt){

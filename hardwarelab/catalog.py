@@ -19,7 +19,7 @@ def assessment(device):
     # A full assembly may have dozens of nodes. Keep answer lists usable.
     required = {target["id"], conn["a"], conn["b"], first["id"]}
     choices = parts
-    if device["slug"] == "nintendo-switch-lite":
+    if len(parts) > 15:
         choices = [p for p in parts if p["id"] in required] + [p for p in parts if p["id"] not in required][:4]
     names = {p["id"]: p["name"] for p in choices}
 
@@ -130,6 +130,9 @@ def seed_devices():
         if d["slug"] == "nintendo-switch-lite":
             from .lite import enrich
             enrich(d)
+        elif d["slug"] in ("game-boy-advance","game-boy-color"):
+            from .gameboy import enrich as enrich_gameboy
+            enrich_gameboy(d)
         d["quiz"]=assessment(d)
         devices.append(d)
     return devices

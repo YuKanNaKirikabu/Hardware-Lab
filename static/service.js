@@ -1,4 +1,4 @@
-import {screws} from "./service-map.js";
+import {screws,handhelds,sources} from "./service-map.js";
 
 // Batches are ordered top-to-bottom for teardown. Positions are shared by
 // the station and its close-up. The reverse route inverts every operation.
@@ -23,14 +23,22 @@ export const verbs={
 const inverse={loosen:"tighten",open:"close",unclip:"clip",unplug:"plug",out:"into",remove:"install"};
 const operations=(list,op,tool)=>list.map(pt=>({...pt,op,tool:tool||pt.tool}));
 
-function batches(group){
+export const fittings=kind=>handhelds[kind]||{screws,locks,sources};
+function slideSequence(locks){
+ const [left,right,cable]=locks;
+ const release=operations([left,right],"open","blade");
+ return [...release,...operations([cable],"out","tweezer")];
+}
+function batches(group,kit){
+ const {screws,locks}=kit;
  const owns=point=>group.some(p=>p.id===point.owner);
  const bolts=screws.filter(owns),ports=locks.filter(owns);
  const fasten=operations(bolts,"loosen");
  const zif=ports.filter(p=>p.kind==="zif");
  const leads=ports.filter(p=>["socket","coax"].includes(p.kind)).map(p=>({...p,op:"unplug",tool:p.owner.startsWith("speaker")?"tweezer":"blade"}));
  const clips=operations(ports.filter(p=>p.kind==="clip"),"unclip","pick");
- const stages=[operations(zif,"open","blade"),operations(zif,"out","tweezer")];
+ const stages=zif[0]?.sliding?slideSequence(zif).map(a=>[a]):
+  [operations(zif,"open","blade"),operations(zif,"out","tweezer")];
  if(group[0].id==="slot")stages.splice(1,0,fasten);
  else if(group[0].id==="antenna")stages.push(...leads.map(a=>[a]));
  else stages.push(leads,fasten);
@@ -39,12 +47,13 @@ function batches(group){
 }
 
 export function servicePlan(plan,assembly,target){
+ const kit=fittings(plan.kind);
  const repair=plan.pieces.find(p=>p.members.includes(target));
  const source=plan.assembly?[...plan.groups].reverse():plan.groups;
  const groups=repair?source.slice(0,source.findIndex(g=>g.includes(repair))+1):source;
  const steps=groups.map(group=>{
   const members=group.includes(repair)?[repair]:group;
-  return {stage:group[0].stage,assembly:false,batches:batches(members)};
+  return {stage:group[0].stage,assembly:false,batches:batches(members,kit)};
  });
  const reverse=[...steps].reverse().map(step=>{
   const batches=[...step.batches].reverse().map(batch=>batch.map(a=>({...a,op:inverse[a.op]})));
@@ -60,11 +69,16 @@ export function servicePlan(plan,assembly,target){
  ] ]},...reverse]:assembly?reverse:steps;
  const timeline=passes.flatMap((step,i)=>step.batches.map(batch=>({batch,assembly:step.assembly,stage:i})));
  const total=timeline.reduce((n,b)=>n+b.batch.length,0);
- return {timeline,total,repair,initial:assembly&&!repair,groups:passes.length,pieces:plan.pieces};
+ return {kit,timeline,total,repair,initial:assembly&&!repair,groups:passes.length,pieces:plan.pieces};
 }
 
 // Practice one joint in both directions, independently of the console.
-export function jointDrill(kind){
+export function jointDrill(kind,model){
+ const {screws,locks}=fittings(model);
+ if(kind==="zif"&&locks[0].sliding){
+  const forward=slideSequence(locks);
+  return [...forward,...[...forward].reverse().map(a=>({...a,op:inverse[a.op]}))];
+ }
  const point=kind==="screw"?screws[0]:locks.find(p=>p.kind===kind);
  const sequence={
   zif:[["open","blade"],["out","tweezer"],["into","tweezer"],["close","blade"]],
@@ -75,6 +89,7 @@ export function jointDrill(kind){
 }
 
 export function serviceSession(course,saved){
+ const {locks,screws}=course.kit;
  const byId=new Map(course.pieces.map(p=>[p.id,p]));
  const history=[],loose=new Map(),turns=new Map(),secured=new Set(),fixed=new Set();
  const difficulties={},opened=new Set(),pulled=new Set();
@@ -82,7 +97,10 @@ export function serviceSession(course,saved){
  function current(){return course.timeline[index]}
  function reset(){
   index=0;history.length=0;secured.clear();fixed.clear();opened.clear();pulled.clear();
-  if(course.initial)for(const l of locks)if(l.kind==="zif"){opened.add(l.key);pulled.add(l.key)}
+  if(course.initial)for(const l of locks)if(l.kind==="zif"){
+   if(!l.sliding||l.tab)opened.add(l.key);
+   if(!l.sliding||!l.tab)pulled.add(l.key);
+  }
   if(!course.initial){
    for(const p of course.pieces)fixed.add(p.id);
    for(const s of screws)secured.add(s.key);
