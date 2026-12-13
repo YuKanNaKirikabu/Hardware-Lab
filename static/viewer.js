@@ -233,7 +233,14 @@ export async function makeViewer(host,d,onPick,onStatus){
    if(!activeClip.isRunning()){activeClip.stop();activeClip=null}
    moving=true
   }
-  controls.update();scene.updateMatrixWorld(true);updateLinks();renderer.render(scene,camera);
+  controls.update();
+  if(product){
+   // A screen print may be only 0.02 mm above the glass on a metre-wide desk.
+   // Preserve the depth precision at overview scale and relax it on approach.
+   const near=clamp(camera.position.distanceTo(controls.target)*.028,.014,.48);
+   if(Math.abs(camera.near-near)>.0005){camera.near=near;camera.updateProjectionMatrix()}
+  }
+  scene.updateMatrixWorld(true);updateLinks();renderer.render(scene,camera);
   if(moving)wake();
  }
  controls.addEventListener("change",wake);
