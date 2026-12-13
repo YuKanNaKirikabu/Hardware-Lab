@@ -1,4 +1,5 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {d,shape,opts,separate,moving,assembly,resin,black,white,graphite,blue,shadow,steel,
+ silver,gold,copper,PI,TAU,sides,box,rect,disk,text,extrude,poly,wire,ring} from "./core.mjs";
 import {keyboard} from "./keybed.mjs";
 
 if(d.profile==="keyboard"){

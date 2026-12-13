@@ -1,4 +1,6 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {T,shape,opts,mat,add,separate,moving,assembly,resin,black,white,rubber,graphite,scarlet,
+ blue,shadow,steel,silver,dark,PI,sides,box,rect,disk,torus,bar,pill,text,labelBack,
+ button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,V} from "./core.mjs";
 import {curves,loft} from "./surfaces.mjs";
 const shell=separate("shell",-65),buttons=separate("buttons",66),sticks=separate("sticks",38),
  triggers=separate("triggers",15,0,24),power=separate("power",-43),board=separate("board",-8),

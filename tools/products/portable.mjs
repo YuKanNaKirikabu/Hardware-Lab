@@ -1,6 +1,6 @@
-import {T,d,shape,groups,opts,separate,moving,assembly,resin,black,white,rubber,graphite,glass,ink,scarlet,blue,
-  shadow,steel,silver,led,dark,amber,gold,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,
-  button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery} from "./core.mjs";
+import {T,d,shape,opts,separate,moving,assembly,resin,black,white,rubber,graphite,glass,scarlet,
+ blue,shadow,steel,silver,led,dark,gold,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,
+ labelBack,screen,button,stick,dpad,holes,screw,extrude,poly,electronics,battery} from "./core.mjs";
 
 const shell=separate("shell",-47),buttons=separate("buttons",66),display=separate("screen",32),
  slot=separate("slot",-33),board=separate("board",0),power=separate("power",-19);
@@ -127,9 +127,9 @@ function classic(){
   for(const s of sides)box(shell,trim,32*s,68,z,.49,7.4,.15);
  }
  const line=p?2.36:-.5;
- text(shell,"Nintendo",-w*.287,line,z+.08,3.3,navy);
- text(shell,"GAME BOY",.3,line+.41,z+.08,4.71,navy,0,33);
- if(p)text(shell,"pocket",24,line+.14,z+.08,2.65,navy);
+ text(shell,"Nintendo",-w*.311,line,z+.08,2.77,navy,0,17.4);
+ text(shell,"GAME BOY",p?2:.3,line+.41,z+.08,4.71,navy,0,p?29.8:32.3);
+ if(p)text(shell,"pocket",24.43,line+.14,z+.08,2.65,navy,0,12.76);
  const bY=p?-18:-23;
  dpad(buttons,-w*.269,bY,z,p?10:11.92);
  pill(shell,p?trim:paleMat,w*.261,bY,z+.12,p?33.5:37,p?14.5:15.67,.62,.47);

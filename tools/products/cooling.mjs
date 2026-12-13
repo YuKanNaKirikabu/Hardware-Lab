@@ -1,4 +1,6 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {T,opts,mat,assembly,metal,black,rubber,graphite,blue,shadow,steel,silver,dark,gold,
+ copper,pcb,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,button,holes,screw,
+ extrude,outline,poly,wire,hole} from "./core.mjs";
 import {rotor} from "./rotor.mjs";
 import {header} from "./silicon.mjs";
 const chassis=metal("black steel","#363a43",.45),al=metal("aluminium","#b7bfc6",.28),

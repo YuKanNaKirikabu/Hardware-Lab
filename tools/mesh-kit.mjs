@@ -99,7 +99,7 @@ function getMap(key){
 export function exportGLB(filename,assembly="hdh",scale=SCALE){
   const roots=new Map();
   const doc={asset:{version:"2.0",generator:"Hardware Lab / "+assembly.toUpperCase()+" study"},scene:0,scenes:[{nodes:[]}],
-    nodes:[],meshes:[],materials:[],images:[],textures:[],bufferViews:[],accessors:[],animations:[]};
+    nodes:[],meshes:[],materials:[],images:[],textures:[],bufferViews:[],accessors:[]};
   const blocks=[];let byteOffset=0;
   function put(chunk){
     const id=doc.bufferViews.push({buffer:0,byteOffset,byteLength:chunk.byteLength})-1;

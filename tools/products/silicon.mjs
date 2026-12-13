@@ -1,4 +1,6 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {T,opts,mat,add,assembly,black,white,graphite,ink,scarlet,blue,shadow,steel,silver,led,
+ dark,gold,pcb,epoxy,PI,sides,box,rect,disk,torus,bar,text,holes,screw,extrude,outline,
+ poly,electronics,wire,hole,ic,chipline} from "./core.mjs";
 const mask=mat("FR4 / black solder mask","#26282e",.42,.16,"grain"),
  tracks=mat("PCB / traces","#3e4148",.4,.15),whitePrint="#deddda";
 const imprint=(o,s,x,y,z,size,w,angle=0)=>text(o,s,x,y,z,size,"#474748",angle,w);

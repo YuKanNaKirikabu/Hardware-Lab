@@ -60,6 +60,34 @@ class HardwareLabTests(unittest.TestCase):
                 for sample in d["audio"]:
                     self.assertEqual((ROOT / "static" / sample["url"][1:]).read_bytes()[8:12], b"WAVE")
 
+    def test_product_scenes(self):
+        for d in self.devices:
+            if d["shape"] in {"lite", "gba", "gbc"}:
+                continue
+            with self.subTest(device=d["slug"]):
+                path = ROOT / "static" / d["model"].lstrip("/")
+                self.assertLess(path.stat().st_size, 32 * 1024 * 1024)
+                with path.open("rb") as stream:
+                    length = struct.unpack_from("<I", stream.read(20), 12)[0]
+                    scene = json.loads(stream.read(length))
+                roots = [scene["nodes"][i] for i in scene["scenes"][0]["nodes"]]
+                self.assertEqual({p["node"] for p in d["parts"]}, {n["name"] for n in roots})
+                self.assertTrue(all(n["extras"]["assembly"] == "catalog" for n in roots))
+                self.assertEqual(len(roots[0]["extras"]["photoView"]), 3)
+                for n in roots:
+                    self.assertEqual(len(n["extras"]["offset"]), 3)
+                    mesh = scene["nodes"][n["children"][0]]["mesh"]
+                    self.assertTrue(scene["meshes"][mesh]["primitives"])
+                images = {img["name"] for img in scene["images"]}
+                self.assertTrue(images.intersection({"grain", "brush"}))
+                if d["profile"] in {"battery", "fold", "hybrid", "tower"} or d["shape"] == "monitor":
+                    self.assertIn("display", images)
+                if d["profile"] == "guitar":
+                    self.assertIn(d["color"], {m["name"] for m in scene["materials"]})
+                for material in scene["materials"]:
+                    if material["name"].startswith("legends "):
+                        self.assertEqual(material["alphaMode"], "MASK")
+
     def test_lite_assembly_paths(self):
         lite = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
         blob = (ROOT / "static" / lite["model"][1:]).read_bytes()

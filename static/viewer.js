@@ -16,18 +16,33 @@ function softwareRenderer(canvas) {
  const context = canvas.getContext("2d");
  if(!context) throw new Error("Браузер не предоставляет контекст для 3D");
  const vec=new THREE.Vector3(),world=new THREE.Matrix4(),screen=new THREE.Matrix4();
+ const normalMatrix=new THREE.Matrix3(),normal=new THREE.Vector3(),viewWorld=new THREE.Matrix4();
  let frame, depth;
 
  // Visibility is determined per pixel, including broad faces of thin enclosures.
- function triangle(a,b,c,material){
+ const maps=new WeakMap();
+ function bitmap(mat){
+  const source=mat.map?.image;
+  if(!source||!(/^(display|touch|legends |#|maple|mahogany|rosewood)/.test(mat.name)||mat.alphaTest>0))return null;
+  if(maps.has(source))return maps.get(source);
+  let img=source.data?source:null;
+  if(!img)try{
+   const temp=document.createElement("canvas");
+   temp.width=source.width;temp.height=source.height;
+   const ctx=temp.getContext("2d");
+   ctx.drawImage(source,0,0);
+   img=ctx.getImageData(0,0,temp.width,temp.height);
+  }catch{img=null}
+  maps.set(source,img);return img;
+ }
+ function triangle(a,b,c,material,tex,cutoff){
   const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   if(area>=-1e-6)return;
   const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0])));
   const right=Math.min(frame.width,Math.ceil(Math.max(a[0],b[0],c[0])));
   const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1])));
   const bottom=Math.min(frame.height,Math.ceil(Math.max(a[1],b[1],c[1])));
-  const shade=clamp(.65+Math.abs(area)/Math.max(1,Math.hypot(b[0]-a[0],b[1]-a[1])*Math.hypot(c[0]-a[0],c[1]-a[1]))*.35,.6,1);
-  const color=material.clone().multiplyScalar(shade).convertLinearToSRGB();
+  const color=material;
   const du=(b[1]-c[1])/area,dv=(c[1]-a[1])/area;
   for(let y=top;y<bottom;y++){
    let u=du*(left+.5-c[0])+(c[0]-b[0])*(y+.5-c[1])/area;
@@ -37,10 +52,19 @@ function softwareRenderer(canvas) {
     const i=y*frame.width+x;
     const z=c[2]+(a[2]-c[2])*u+(b[2]-c[2])*v;
     if(z< -1||z>1||z>=depth[i])continue;
+    let r=255,g=255,blue=255;
+    if(tex){
+     const s=c[3]+u*(a[3]-c[3])+v*(b[3]-c[3]),t=c[4]+u*(a[4]-c[4])+v*(b[4]-c[4]);
+     const at=4*(Math.floor((s-Math.floor(s))*tex.width)+Math.floor((t-Math.floor(t))*tex.height)*tex.width);
+     if(tex.data[at+3]<cutoff*255)continue;
+     r=tex.data[at];g=tex.data[at+1];blue=tex.data[at+2];
+    }
     depth[i]=z;
-    frame.data[4*i]=color.r*255;
-    frame.data[4*i+1]=color.g*255;
-    frame.data[4*i+2]=color.b*255;
+    const light=c[5]+u*(a[5]-c[5])+v*(b[5]-c[5]);
+    const shine=c[6]+u*(a[6]-c[6])+v*(b[6]-c[6]);
+    frame.data[4*i]=color.r*r*light+shine;
+    frame.data[4*i+1]=color.g*g*light+shine;
+    frame.data[4*i+2]=color.b*blue*light+shine;
     frame.data[4*i+3]=255;
    }
   }
@@ -61,18 +85,33 @@ function softwareRenderer(canvas) {
     if(!mesh.isMesh&&!mesh.userData.signal)return;
     const geom=mesh.geometry,pos=geom.getAttribute("position");
     world.multiplyMatrices(screen,mesh.matrixWorld);
-    const points=[];
+    const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;
+    const uv=geom.getAttribute("uv"),tex=uv&&bitmap(mat);
+    if(!tex&&mat.alphaTest>0&&mat.name.startsWith("legends "))return;
+    const points=[],normals=geom.getAttribute("normal");
+    normalMatrix.getNormalMatrix(viewWorld.multiplyMatrices(camera.matrixWorldInverse,mesh.matrixWorld));
+    const bright=mat.name==="display"||mat.name==="touch";
+    const metal=mat.metalness||0,smooth=1-(mat.roughness??1);
     for(let i=0;i<pos.count;i++){
+     let light=1,shine=0;
+     if(normals&&!bright){
+      const {x,y,z}=normal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix);
+      const key=Math.max(0,-x*.48+y*.57+z*.669);
+      const fill=Math.max(0,x*.74+y*.18+z*.44);
+      const strip=Math.max(0,1-Math.abs(y-.31-.12*x)*5);
+      light=Math.sqrt(Math.max(.12,.22+.13*y+.21*fill+.85*key));
+      shine=(smooth*.72+metal)*(.1+strip**2)*28+Math.max(0,1-Math.abs(z))**4*12;
+     }
      vec.fromBufferAttribute(pos,i).applyMatrix4(world);
-     points.push([(vec.x+1)*frame.width/2,(1-vec.y)*frame.height/2,vec.z])
+     points.push([(vec.x+1)*frame.width/2,(1-vec.y)*frame.height/2,vec.z,tex?uv.getX(i):0,tex?uv.getY(i):0,light,shine])
     }
     if(mesh.userData.signal){lines.push([points,mesh.material.color.getStyle()]);return}
     const indices=geom.index?.array;
-    const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;
     const color=mat.color.clone();
-    if(mat.emissive)color.add(mat.emissive.clone().multiplyScalar(mat.emissiveIntensity));
+    if(mat.emissive&&!bright)color.add(mat.emissive.clone().multiplyScalar(mat.emissiveIntensity));
+    color.convertLinearToSRGB();
     for(let i=0;i<(indices?.length??pos.count);i+=3){
-     triangle(points[indices?indices[i]:i],points[indices?indices[i+1]:i+1],points[indices?indices[i+2]:i+2],color);
+     triangle(points[indices?indices[i]:i],points[indices?indices[i+1]:i+1],points[indices?indices[i+2]:i+2],color,tex,mat.alphaTest);
     }
    });
    context.putImageData(frame,0,0);

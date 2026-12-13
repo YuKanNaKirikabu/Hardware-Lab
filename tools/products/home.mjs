@@ -1,4 +1,5 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {shape,opts,mat,separate,assembly,resin,black,white,rubber,graphite,scarlet,shadow,steel,
+ silver,led,dark,PI,sides,box,rect,disk,torus,pill,text,labelBack,button,screw,electronics} from "./core.mjs";
 import {rotor} from "./rotor.mjs";
 const mini=shape==="wii-mini",u=shape==="wii-u",original=!mini&&!u;
 const [w,h,l]=original?[44,157,215]:mini?[160,44,193]:[172,46,269];

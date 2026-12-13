@@ -120,11 +120,22 @@ def build_one(device, assets=ASSETS):
 
 
 def build(selected=()):
+    for folder in ("models","covers"):
+        (ASSETS/folder).mkdir(parents=True,exist_ok=True)
     devices=[d for d in seed_devices() if d["slug"] not in DETAILED]
     if selected:
-        devices=[d for d in devices if {d["slug"],d["profile"],d["shape"]}.intersection(selected)]
-        if not devices:
-            raise ValueError("No matching device")
+        # Exact slug wins, and profiles take priority over a short shape name.
+        # E.g. "switch" selects key switches, "nintendo-switch" the console.
+        matched=set()
+        for value in selected:
+            for field in ("slug","profile","shape"):
+                choices={d["slug"] for d in devices if d[field]==value}
+                if choices:
+                    matched.update(choices)
+                    break
+            else:
+                raise ValueError(f"No matching device or family: {value}")
+        devices=[d for d in devices if d["slug"] in matched]
     for d in devices:
         print(d["slug"],flush=True)
         build_one(d)

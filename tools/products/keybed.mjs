@@ -1,4 +1,6 @@
-import {T,d,shape,groups,parts,opts,mat,add,separate,moving,transform,assembly,resin,metal,black,white,rubber,graphite,glass,ink,scarlet,blue,shadow,steel,silver,led,dark,amber,gold,copper,pcb,epoxy,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,screen,button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,hole,ring,ic,chipline,V} from "./core.mjs";
+import {T,shape,opts,add,moving,assembly,resin,metal,black,white,rubber,graphite,blue,shadow,
+ steel,silver,led,dark,pcb,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,labelBack,
+ screw,turn,wire,ring} from "./core.mjs";
 
 // Key tops are scooped across the width. The side walls taper independently of
 // the dish, so a space bar or a two-unit key doesn't stretch the edge radius.
