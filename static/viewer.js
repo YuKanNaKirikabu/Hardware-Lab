@@ -83,7 +83,7 @@ function softwareRenderer(canvas) {
  }
 }
 
-// The same 9 MB scene is opened by the bench, diagrams and investigations.
+// The same HDH scene is opened by the bench, diagrams and investigations.
 // Keep only its immutable source in memory. Each view parses its own scene,
 // materials and mixer and can dispose them without invalidating the next view.
 let liteSource;
@@ -204,7 +204,12 @@ export async function makeViewer(host,d,onPick,onStatus){
   preset=view;
   if(view==="pcb"&&nodes.has("board")){
    const box=new THREE.Box3();
-   for(const id of ["board","microSD","usb"])if(nodes.has(id))box.expandByObject(nodes.get(id));
+   for(const id of solo?[solo]:["board","microSD","usb","speaker","ports","slot"]){
+    const node=nodes.get(id);
+    if(!node||hidden.has(id)||!fitsView(node.userData.role,"board"))continue;
+    const bounds=new THREE.Box3().setFromObject(node);
+    box.union(bounds.translate(home.get(id).clone().sub(node.position)));
+   }
    const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
    const distance=Math.max(size.x/camera.aspect,size.y)*.535/Math.tan(camera.fov*Math.PI/360)+size.z/2;
    camGoal=targetGoal=null;controls.target.copy(center);
@@ -282,7 +287,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  function clearMoves(){release();translations.clear();wake()}
  canvas.addEventListener("pointerdown",e=>{start=[e.clientX,e.clientY]});
  canvas.addEventListener("pointerup",e=>{if(!ready||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;start=null;pointerPos(e);ray.setFromCamera(pointer,camera);
-  const hit=hitAt(e);if(hit)onPick(hit.object.userData.part);
+  const hit=hitAt(e);if(hit)onPick(hit.object.userData.part,model.worldToLocal(hit.point.clone()).multiplyScalar(28));
  });
  canvas.addEventListener("keydown",e=>{if(e.key==="Home"){setView();e.preventDefault()}});
  function clear(){
@@ -340,6 +345,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   const before=amount,prev=mode,wasSolo=solo;
   solo=s.solo||"";
   mode=s.mode||"outside";amount=s.amount??0;chosen=s.chosen||"";fault=s.fault||"";hidden=new Set(s.hidden||[]);removed=new Set(s.removed||[]);staged=new Set(s.staged||[]);
+  controls.minDistance=precision&&mode==="board"?.14:.5;
   if(precision&&prev!==mode&&preset===null)preset="iso";
   if(wasSolo&&!solo)preset="iso";
   if(preset&&(before!==amount||prev!==mode||wasSolo!==solo))setView(preset,firstState);
@@ -349,6 +355,18 @@ export async function makeViewer(host,d,onPick,onStatus){
   paint();wake()
  }
  return {dispose:clear,state,setView,clearMoves,move(enable){moveEnabled=enable;if(!enable)release()},zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
+ focusFootprint(part,face,overhead=false){
+  if(mode!=="board"||!part)return;
+  preset=null;
+  const {x,y,w,h}=part.foot;
+  // Measurements in the shared PCB frame. The GLB is centred in a wrapper.
+  targetGoal=model.localToWorld(new THREE.Vector3(x,y,face-(overhead?.02:.43)).multiplyScalar(1/28));
+  const size=Math.max(h,w/camera.aspect);
+  const distance=Math.max(.31,1.42*size/(56*Math.tan(camera.fov*Math.PI/360)));
+  const dir=overhead?new THREE.Vector3(0,0,-1):new THREE.Vector3(.83,.41,-1).normalize();
+  camGoal=dir.multiplyScalar(distance).add(targetGoal);
+  wake();
+ },
  focus(id){
   const n=nodes.get(id);if(!n)return;preset=null;
   const box=new THREE.Box3().setFromObject(n);

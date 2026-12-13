@@ -103,9 +103,34 @@ class HardwareLabTests(unittest.TestCase):
                     lo, hi = x_span(key)
                     self.assertTrue(lo > right or hi < left)
 
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста плат")
+    def test_exported_solder_joints(self):
+        subprocess.run(["node", str(ROOT / "tests" / "pcb.mjs")], check=True, timeout=30)
+
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста разметки")
+    def test_pcb_print(self):
+        try:
+            from tools import lite, pcb
+        except ModuleNotFoundError as e:
+            if e.name not in ("PIL", "numpy"):
+                raise
+            self.skipTest("Установите Pillow и NumPy для проверки текстур")
+        for board in pcb.layouts("hdh", "sub", "agb", "cgb"):
+            with self.subTest(board=board["code"]):
+                atlas, labels, vias = pcb.draw_board(board, lite.font)
+                self.assertGreater(vias, 0)
+                self.assertGreater(len(labels), 10)
+                by_name = {part["ref"] for part in board["parts"]}
+                for i, (ref, (l, t, r, b)) in enumerate(labels):
+                    by_name.remove(ref)
+                    self.assertTrue(0 <= l < r < atlas.width and 0 <= t < b < atlas.height*2//3)
+                    for other, (x, y, u, v) in labels[:i]:
+                        self.assertTrue(r <= x or l >= u or b <= y or t >= v, (ref, other))
+
     def test_browser_revalidates_local_changes(self):
         with TestClient(self.server.app) as c:
-            for path in ("/", "/styles.css", "/app.js", "/common.js", "/lab.js", "/viewer.js"):
+            for path in ("/", "/styles.css", "/app.js", "/common.js", "/lab.js", "/viewer.js",
+                         "/pcb-layout.js", "/board-plan.js", "/circuit.js"):
                 with self.subTest(path=path):
                     response = c.get(path)
                     self.assertEqual(response.status_code, 200)

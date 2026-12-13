@@ -74,22 +74,8 @@ def textures(folder, agb):
             d.text((width//2,int(height*.38)),line,font=font(38,True),fill="#c9cdc2",anchor="mm")
             d.text((width//2,int(height*.68)),sub,font=font(24,mono=True),fill="#adb5ad",anchor="mm")
         save(name,im)
-    # Solder mask with fan-outs, vias and fine silkscreen outlines.
-    im = Image.new("RGB", (1400, 1000), "#1b603e")
-    d = ImageDraw.Draw(im)
-    for _ in range(126):
-        x,y = rng.randrange(1400),rng.randrange(1000)
-        f = rng.choice((-1,1))
-        for i in range(rng.randint(3,10)):
-            a = x+6*i
-            b = y+f*rng.choice([35,37])
-            d.line([(a,y),(a,b),(a+36,b+36*f),(a+36,b+115*f)],fill="#27714b",width=3)
-            d.ellipse((a+34,b+115*f-2,a+38,b+115*f+2),fill="#b39958")
-    for i in range(90):
-        x,y = rng.randrange(1400),rng.randrange(1000)
-        d.rectangle((x,y,x+30,y+14),outline="#98bc9c",width=1)
-        d.text((x+1,y-12),rng.choice("CRL")+str(i),font=font(10,mono=True),fill="#cedfc8")
-    save("mask",im)
+    from pcb import make_boards
+    make_boards(save, font, code.lower())
 
 
 def build():

@@ -76,31 +76,6 @@ def lcd():
     return scene
 
 
-def board():
-    # An illustrative two-tone solder mask. No claim to reproduce a factory netlist.
-    img=Image.new("RGB",(1152,1024),"#0d5549")
-    d=ImageDraw.Draw(img)
-    rng=random.Random(9217)
-    for i in range(95):
-        x,y=rng.randint(50,1080),rng.randint(25,970)
-        s,sy=rng.choice((-1,1)),rng.choice((-1,1))
-        a,b,c=rng.randrange(18,122),rng.randrange(23,100),rng.randrange(32,171)
-        for k in range(rng.randint(2,7)):
-            j=y+8*k
-            p=[(x,j),(x+s*a,j),(x+s*(a+b),j+sy*b),(x+s*(a+b),j+sy*(b+c))]
-            d.line(p,fill="#0a433a",width=6)
-            d.line(p,fill=rng.choice(("#277564","#22745f","#34826d","#196654")),width=3)
-            u,v=p[-1]
-            d.ellipse((u-3,v-3,u+3,v+3),fill="#aa9560",outline="#307858")
-            d.ellipse((u-1,v-1,u+1,v+1),fill="#03261f")
-    for i in range(80):
-        x,y=rng.randrange(1050),rng.randrange(980)
-        d.rectangle((x,y,x+53,y+26),outline="#78a691",width=2)
-        d.text((x+4,y+3),rng.choice("CRDU")+str(100+i),font=font(15,mono=True),fill="#a5cead")
-    d.text((49,12),"HDH   /   MAIN    ·    01",fill="white",font=font(26,mono=True))
-    return img
-
-
 def battery():
     im=Image.new("RGB",(650,850),"#252631")
     d=ImageDraw.Draw(im)
@@ -134,7 +109,8 @@ def make_maps(directory):
         (directory/(name+".rgb")).write_bytes(rgb.tobytes())
     save("display",lcd())
     save("battery",battery())
-    save("board",board())
+    from pcb import make_boards
+    make_boards(save,font,"hdh","sub")
     noise=np.random.default_rng(998).normal(235,6,(128,128))
     save("matte",Image.fromarray(np.uint8(np.clip(noise,192,255))))
     save("plain",Image.new("RGB",(2,2),"white"))

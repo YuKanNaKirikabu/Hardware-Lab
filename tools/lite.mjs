@@ -1,6 +1,8 @@
 // HDH-001. Original dimensional study of the first Switch Lite hardware revision.
 // Positions are approximate. The solder mask and component markings are illustrative.
 import * as T from "../static/vendor/three/three.module.min.js";
+import {boardLayout,hdhPackages} from "../static/pcb-layout.js";
+import {pcbUV,populate} from "./pcb-mesh.mjs";
 import {screws} from "../static/service-map.js";
 import {fastener} from "./fastener.mjs";
 import {parts,add,mat,part,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
@@ -15,8 +17,8 @@ const mint=mat("PC·ABS / turquoise","#24c2bc",.47,.016,"matte"),
   alloy=mat("magnesium","#697279",.5,.57), gold=mat("plated gold","#ffce68",.26,.83),
   copper=mat("copper","#e18b4d",.29,.82), ochre=mat("flex","#df8b21",.47,.38),coating=mat("polyimide","#9d4c16",.42),
   green=mat("solder mask","#126449",.48,.24),silk=mat("silkscreen","#ebeee5",.65),
-  solder=mat("solder","#c6cccd",.30,.72), ceramic=mat("MLCC","#b49a7b",.56,.16),
-  pcb=mat("FR4","#ffffff",.48,.15,"board"), glass=mat("glass","#101827",.105,.18),
+  subMask=mat("FR4 / auxiliary","#ffffff",.48,.15,"mask-sub"),
+  pcb=mat("FR4","#ffffff",.48,.15,"mask-hdh"), glass=mat("glass","#101827",.105,.18),
   panel=mat("LCD","#cad3e5",.19,0,"display"), label=mat("cell label","#ffffff",.55,.09,"battery"),
   resin=mat("epoxy","#272b30",.54,.06,"matte"), tealDark=mat("soft feet","#12746e",.53),
   red=mat("wire / positive","#c8443b",.44), blue=mat("wire / data","#4672aa",.47);
@@ -213,15 +215,14 @@ rounded(chassis,alloy,0,0,2.29,143,84,.58,2,.15);
 ring(chassis,steel,0,0,1.81,141.65,83,1.05,2.6,.88,.17);
 
 const board=part("board",-19,"electronics",{label:"PCB"});
-const mainShape=poly([[-8,-41],[65,-41],[65,-32],[70,-32],[70,-18],[74.9,-18],[74.9,-1.69],[95,-1.69],[95,-18],[97,-18],[97,28],[71,28],
- [71,39],[25,39],[25,3],[-8,3]]);
+const mainPCB=boardLayout("hdh"),inputPCB=boardLayout("sub");
+const mainShape=poly(mainPCB.region);
 for(const x of [65,27,-4])mainShape.holes.push(hole(x,-22,1.41));
-const uvBoard=(p,n)=>[(99-p.x)/109,(40-p.y)/82];
-extrude(board,pcb,mainShape,.89,1.1,.09,4,uvBoard);
+extrude(board,pcb,mainShape,mainPCB.face+.55,1.1,.09,4,pcbUV(mainPCB));
 const input=part("daughter",-19,"electronics",{label:"SUB"});
 const inputOutline=outline(-85,-1.7,29,60,3);
 inputOutline.holes.push(hole(-85,14.4,9.78));
-extrude(input,pcb,inputOutline,.52,1.08,.09,5,p=>[(-69-p.x)/44,(29-p.y)/48]);
+extrude(input,subMask,inputOutline,inputPCB.face+.54,1.08,.09,5,pcbUV(inputPCB));
 for(const [x,y] of [[65,-22],[27,-22],[-4,-22],[93,24],[67,34],[28,35],[0,-36]])mount(board,x,y,.3,1.9);
 
 
@@ -232,7 +233,7 @@ for(const [x,y] of [[-85,-11.6],[85,15.2]]){
     const a=PI*i/2,u=x+8.9*Math.sin(a),v=y+8.9*Math.cos(a);
     disk(membrane,dark,u,v,3.93,3.56,1.23);
     disk(membrane,gold,u,v,2.91,2.39,.42);
-    disk(x<0?input:board,gold,u,v,1.63,2.64,.16);
+    disk(x<0?input:board,gold,u,v,(x<0?1.06:1.44)+.043,2.64,.095);
   }
 }
 function connector(o,x,y,w,z=.01,pins=14,vertical=false){
@@ -244,52 +245,22 @@ function connector(o,x,y,w,z=.01,pins=14,vertical=false){
     box(o,gold,x+(vertical?-1:s),y+(vertical?s:-1),z-.96,vertical?1.72:.25,vertical?.25:1.72,.24);
   }
 }
-function chip(id,code,x,y,w,h,z=-.56,travel=-21){
-  const c=part(id,travel,"silicon",{label:code.toUpperCase()});
-  rounded(c,green,x,y,.06,w+.66,h+.66,.41,.5,.1);
-  rounded(c,resin,x,y,z,w,h,.96,.46,.12);
-  decal(c,mat("IC / "+code,"#ffffff",.53,.1,code),x,y,z-.5,w-.5,h-.48,true);
-  for(let i=0;i<Math.floor(w-1);i++)for(const sy of [-1,1])
-    box(c,solder,x-w/2+1+i,y+sy*(h/2+.24),z+.25,.38,.59,.22);
-  return c;
+// Pads, solder balls and substrate form one stack, including both RAM packages.
+const labels=new Map();
+for(const [id,x,y,w,h,,code] of hdhPackages){
+  const c=parts.get(id)||part(id,-21,"silicon",{label:code.toUpperCase()});
+  rounded(c,green,x,y,mainPCB.face-.347,w+.65,h+.65,.251,.47,.08);
+  rounded(c,resin,x,y,-.59,w,h,.96,.46,.12);
+  if(!labels.has(code))labels.set(code,mat("IC / "+code,"#ffffff",.53,.1,code));
+  decal(c,labels.get(code),x,y,-1.078,w-.5,h-.48,true);
+  if(id==="soc")ring(c,chrome,x,y,-1.11,18.3,18.3,.42,.67,.67,.06);
 }
-const cpu=chip("soc","soc",40,3.8,18,18,-.55);
-ring(cpu,chrome,40,3.8,-1.11,18.3,18.3,.42,.67,.67,.06);
-const ram=chip("ram","dram",55.89,10.36,9.6,14.4);
-rounded(ram,resin,55.89,-5.27,-.55,9.6,14.46,.98,.46,.12);
-decal(ram,"IC / dram",55.89,-5.27,-1.06,9.12,13.94,true);
-chip("flash","flash",38.77,-21.5,12.7,16.9);
-chip("pmic","poweric",14.75,-17,9.1,9.1);
-chip("codec","audio",56.12,-26.44,6.8,6.8);
-chip("radio","wifi",15.6,-31.92,8.5,9.7);
-function smd(o,x,y,w,h,tall=false){
-  const m=tall?resin:ceramic,depth=tall?.72:.4;
-  box(o,m,x,y,-.022,w,h,depth);
-  for(const s of [-1,1])box(o,solder,x+(w>h?s*w*.43:0),y+(w<=h?s*h*.43:0),-.062,
-      w>h?w*.21:w+.08,w>h?h+.08:h*.21,depth+.065);
-}
-function row(o,x,y,n,vertical=false,step=1.64){
-  for(let i=0;i<n;i++)smd(o,x+(vertical?0:i*step),y+(vertical?i*step:0),vertical?1.74:.86,vertical?.86:1.74,i%4===0);
-}
-for(const [x,y,n,v] of [[27.7,-13,15,1],[29.6,-11.2,11],[32.5,-8.84,10],[25,-34.9,22],
-    [28,-31.65,14],[23.41,-28,9,1],[5,-26,10,1],[9,-24,8],[9,-10,10],[6,-6.84,13],
-    [6,-4.41,12],[48,-29,9,1],[62,-15,17,1],[71,-3,3],[71,1,13],[71,4,13],
-    [78,11,10],[78,15.1,10],[78,19,10],[69,-11,4],[53,-18.54,7],[32,15.5,9],[31,18,10]]){
-   row(board,x,y,n,v);
-}
+populate(board,mainPCB);
+populate(input,inputPCB);
 for(let i=0;i<4;i++){
   const y=-14-i*4;
   box(board,graphite,1.1,y,-.42,3.6,3.4,1.32);
   box(board,alloy,1.1,y,-1.13,2.98,2.6,.17);
-}
-for(const [x,y] of [[-95,-20],[-95,-18],[-95,-16],[-95,-7],[-95,-5],[-95,-3],[-95,-1],[-95,1]])
-  row(input,x,y,12);
-for(const [x,y] of [[-85,-11],[-78,-25],[-92,-24],[82,9],[91,9],[62,21],[59,-34],[2,-7],[23,-22],[30,-36],[71,19],[91,23]]){
-  const o=x<0?input:board;
-  const r=x===-85?3.15:1.88;
-  box(o,resin,x,y,-.66,r*2,r*2,.77);
-  for(const s of [-1,1])for(let i=0;i<6;i++)box(o,solder,x+s*(r+.26),y+r*(i*.31-.78),-.33,.64,.25,.23);
-  disk(o,ink,x+r*.6,y-r*.6,-1.08,.26,.04,"z",8);
 }
 const usb=part("usb",-19,"electronics");
 rounded(usb,chrome,0,-41.24,-.88,10.8,8.65,3.26,1.54,.48);

@@ -3,10 +3,13 @@
 import * as T from "../static/vendor/three/three.module.min.js";
 import {handhelds} from "../static/service-map.js";
 import {gameBoyLayout} from "../static/gameboy-layout.js";
+import {boardLayout} from "../static/pcb-layout.js";
+import {pcbUV,populate} from "./pcb-mesh.mjs";
 import {fastener} from "./fastener.mjs";
 import {mat,part,add,box,disk,outline,poly,hole,extrude,rounded,ring,turn,torus,wire,decal,exportGLB} from "./mesh-kit.mjs";
 import {preview} from "./studio.mjs";
 const code=process.argv[3],agb=code==="agb",kit=handhelds[code];
+const layout=boardLayout(code);
 const {region,groups,cy,ly,link,jack,speakerAt,speaker}=gameBoyLayout(code);
 const ink=mat("grommet","#14171b",.73), plastic=mat("PC·ABS / resin",agb?"#594db4":"#24afac",.48,.01,"matte"),
  edge=mat("edge / teal",agb?"#342976":"#197876",.6),ivory=mat("PBT / porcelain","#eae9de",.37,.02,"matte"),
@@ -15,8 +18,8 @@ const ink=mat("grommet","#14171b",.73), plastic=mat("PC·ABS / resin",agb?"#594d
  glass=mat("glass","#171921",.16,.19), lcd=mat("LCD","#c3d2c4",.23,.035,"pixel"),
  chrome=mat("nickel","#dadcde",.23,.86),steel=mat("brushed steel","#adb1ad",.34,.83,"matte"),
  gold=mat("gold","#e7ba59",.3,.79),solder=mat("solder","#b5bec2",.32,.68),
- pcb=mat("FR4","#ffffff",.48,.14,"mask"),green=mat("solder mask","#175335",.52,.1),
- capac=mat("ceramic","#c8a772",.57,.14),epoxy=mat("epoxy","#28292a",.51,.02,"matte"),
+ pcb=mat("FR4","#ffffff",.48,.14,"mask-"+code),green=mat("solder mask","#175335",.52,.1),
+ epoxy=mat("epoxy","#28292a",.51,.02,"matte"),
  amber=mat("flex","#e29225",.44,.24),copper=mat("polyimide","#b85f1d",.46,.53),
  red=mat("positive","#ad2933",.39),black=mat("negative","#292b30",.45),
  silver=mat("AA / silver","#e0e0e2",.34,.46),blue=mat("cell label","#18609b",.36,.42),
@@ -182,38 +185,28 @@ for(let i=-2;i<=2;i++)box(power,rubber,px+(agb?i*1.45:2.68),py+(agb?-2.68:i*1.45
 // Board outline, soldered ICs, castellated cartridge connector and I/O.
 const plate=poly(region);
 for(const s of kit.screws.filter(s=>s.owner==="board"))plate.holes.push(hole(s.x,s.y,1.05));
-extrude(board,pcb,plate,1.37,1.19,.084,5,p=>[.5-p.x/(agb?138:72),.5-p.y/(agb?72:113)]);
+extrude(board,pcb,plate,layout.face+.595,1.19,.084,5,pcbUV(layout));
 for(const s of kit.screws.filter(s=>s.owner==="board")){
- disk(board,gold,s.x,s.y,.68,2.58,.12);
+ disk(board,gold,s.x,s.y,layout.face-.048,2.58,.106);
  disk(face,edge,s.x,s.y,4.85,2.8,5.68);disk(face,ink,s.x,s.y,1.97,1.13,.14);
 }
 for(const [x,y] of [...buttons,...menuAt,...[[-7,0],[7,0],[0,7],[0,-7]].map(([x,y])=>[x+dx,y+dy])]){
- for(let i=-3;i<=3;i++)box(board,gold,x+i*.59,y,2.01,.36,4.48-Math.abs(i)*.56,.08);
+ for(let i=-3;i<=3;i++)box(board,gold,x+i*.59,y,2,.36,4.48-Math.abs(i)*.56,.08);
 }
 for(const [i,[id,x,y,w,h]] of groups.entries()){
  const ic=part(id,-8,"silicon");
  rounded(ic,epoxy,x,y,-.15,w,h,1.68,.73,.19);
  if(i<2)decal(ic,pigment(i?"memory":"processor"),x,y,-1.02,w-.8,h-.8,true);
  disk(ic,lettering,x+w/2-.93,y+h/2-.93,-1.07,.42,.13);
- for(const s of [-1,1]){
-  for(let k=1;k<=Math.floor(h/.62)-2;k++){
-   const Y=y-h/2+.63+k*.62;
-   box(ic,solder,x+s*(w/2+.67),Y,.45,1.45,.31,.29);
-   box(ic,chrome,x+s*w/2,Y,.16,.29,.26,.71);
-  }
-  if(i===0)for(let k=-11;k<=11;k++){
-   box(ic,solder,x+k*.56,y+s*(h/2+.65),.45,.3,1.47,.29);
-   box(ic,chrome,x+k*.56,y+s*h/2,.13,.24,.31,.71);
-  }
- }
 }
+populate(board,layout);
 const cart=part("slot",-8,"electronics");
 rounded(cart,epoxy,0,cy,-1.12,54.31,7.31,3.65,1.21,.34);
 rounded(cart,ink,0,cy+1,-3.04,49.12,2.25,.25,.64);
 for(let i=0;i<32;i++){
  const x=(i-15.5)*1.45;
  box(cart,gold,x,cy+.9,-3.16,.65,2.66,.23);
- box(cart,solder,x,cy-4.1,.56,.67,2.61,.3);
+ box(cart,solder,x,cy-4.1,.63,.67,2.61,.31);
  box(cart,chrome,x,cy-3.68,-.08,.56,.36,1.54);
 }
 for(const s of [-1,1]){
@@ -233,13 +226,13 @@ for(let i=0;i<8;i++)disk(sound,ink,spx+Math.cos(i*.7854)*7.41,spy+Math.sin(i*.78
 for(const s of [-1,1]){
  const X=spx-13,Y=spy+s*2;
  wire(sound,s===1?red:black,[[spx-6,spy+2*s,-1.55],[spx-9.83,spy+s*4,-2.33],[X-3,spy+s*4,-2.43],[X,Y,.19]],.43);
- disk(sound,solder,X,Y,.29,.88,.57);
+ disk(sound,solder,X,Y,.45,.88,.68);
 }
 const ribbon=part("ribbon",19,"internal");
 // Distinct draw calls let the two keeper ends and ribbon tip move independently.
 rounded(board,ivory,0,ly,-.53,35.9,5.38,2.52,.62);
 box(board,ink,0,ly+2.55,-.77,29,1,1.22);
-for(let i=0;i<32;i++)box(board,solder,(i-15.5)*.88,ly-3,.29,.42,2.18,.75);
+for(let i=0;i<32;i++)box(board,solder,(i-15.5)*.88,ly-3,.40,.42,2.18,.78);
 for(const side of kit.locks.slice(0,2)){
  const latch=mat(side.key,"#583928",.46);
  rounded(board,latch,side.x,ly,-1.71,2.71,5.29,1.38,.46);
@@ -267,17 +260,8 @@ for(let i=0;i<28;i++){
  box(io,epoxy,vx+Math.cos(a)*5.3,vy+Math.sin(a)*5.3,-1.83,.76,.58,2.89,[0,0,a]);
 }
 rounded(io,steel,px+(agb?0:-4),py+(agb?3:0),-.35,8.62,5.5,2.6,.32);
-for(const [x,y,n] of (agb?[[30,23,7],[-34,21,15],[31,-16,10],[-48,-18,14],[-25,19,17],[-23,-26,20],[-23,-16,22],[-22,-5,20],[45,3,7],[-61,-7,8]]:
- [[-25,41,17],[-26,37,19],[-21,-8,17],[-19,-19,18],[-18,-27,21],[-23,-41,12],[-7,20,11],[-8,2,11],[-25,-49,12]])){
- for(let i=0;i<n;i++){
-  const X=x+i*1.89;
-  box(board,i%3?capac:epoxy,X,y,.13,.93,1.43,.81);
-  for(const s of [-1,1])box(board,solder,X,y+.95*s,.19,.92,.55,.72);
-  if(i%3===0){disk(board,gold,X,y-2.27,.64,.4,.18,"z",10);disk(board,ink,X,y-2.27,.51,.22,.11,"z",10)}
- }
-}
 for(const [x,y] of (agb?[[58,1],[51,11],[-53,-7],[-43,-16]]:[[26,42],[-24,-12],[-22,-31],[28,-27]])){
- disk(board,black,x,y,-1.43,2.98,4.14);disk(board,steel,x,y,-3.57,2.92,.42);
+ disk(board,black,x,y,-1.35,2.98,4.28);disk(board,steel,x,y,-3.57,2.92,.42);
  box(board,black,x+1.6,y,-3.82,.48,4.42,.09);
 }
 decal(board,pigment("boardid"),agb?14:7,agb?-23:-14,.69,12.48,8.13,true);
