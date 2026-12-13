@@ -97,7 +97,8 @@ export function finishSurfaces(root,renderer,units=1){
    if(/glass|LCD|legends|silkscreen/.test(mat.name))continue;
    const metal=mat.metalness>.48,grip=/rubber|ABS|PBT|grommet|epoxy|grip|soft feet/.test(mat.name);
    if(!metal&&!grip&&!/FR4|cell label|solder mask|flex|polyimide/.test(mat.name))continue;
-   const kind=metal?2:grip?1:0;
+   const micro=/^PCB \/|^epoxy|^FR4|^pin-one|solder mask/.test(mat.name);
+   const kind=(metal?2:grip?1:0)+(micro?3:0);
    if(/brushed steel/.test(mat.name))mat.roughness=.32;
    if(/rubber|thumb grip/.test(mat.name))mat.roughness=.78;
    if(/ABS/.test(mat.name)){
@@ -112,16 +113,16 @@ export function finishSurfaces(root,renderer,units=1){
     shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vSurface=position;");
     shader.fragmentShader="varying vec3 vSurface;\nuniform sampler2D finishNoise;\n"+shader.fragmentShader
      .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
-      vec3 grainCoord = vSurface * ${((grip?1.22:1.56)/units).toFixed(6)};
+      vec3 grainCoord = vSurface * ${((micro?3.7:grip?1.22:1.56)/units).toFixed(6)};
       vec3 grain = texture2D(finishNoise,grainCoord.xy + grainCoord.z*vec2(.31,.53)).rgb - 0.5;
       float brush = texture2D(finishNoise,grainCoord.xy*vec2(.09,.54)+grainCoord.z*.18).b-.5;
       float fineBrush = texture2D(finishNoise,grainCoord.xy*vec2(.16,2.1)+grainCoord.z*.64).b-.5;
       brush += fineBrush*.48;
-      roughnessFactor = clamp(roughnessFactor + ${metal?"brush*.26+grain.g*.12":"grain.r*.19"},.12,.98);
-      diffuseColor.rgb *= 1.0 + ${metal?".042*brush":".065*grain.g"};`)
+      roughnessFactor = clamp(roughnessFactor + ${micro?"grain.r*.095":metal?"brush*.26+grain.g*.12":"grain.r*.19"},.12,.98);
+      diffuseColor.rgb *= 1.0 + ${micro?".034*grain.g":metal?".042*brush":".065*grain.g"};`)
      .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       vec3 scatter = vec3(grain.r,${metal?"brush":"grain.g"},grain.b);
-      normal=normalize(normal+scatter*${metal?".094":grip?".114":".052"});`);
+      normal=normalize(normal+scatter*${micro?".042":metal?".094":grip?".114":".052"});`);
    };
   }
  });

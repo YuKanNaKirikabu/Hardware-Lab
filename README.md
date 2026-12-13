@@ -33,6 +33,8 @@
 
 ## Мастерская Switch Lite
 
+На вкладке «Схема» можно отработать четыре движения прямо на 3D-модели. Выберите разъём в списке или нажмите на него на плане. Доступны [правый стик](http://127.0.0.1:1040/#/device/nintendo-switch-lite/circuit?ref=J01), [левый стик](http://127.0.0.1:1040/#/device/nintendo-switch-lite/circuit?ref=J201), [громкость](http://127.0.0.1:1040/#/device/nintendo-switch-lite/circuit?ref=J202) и [экран](http://127.0.0.1:1040/#/device/nintendo-switch-lite/circuit?ref=J203). Поднимите тёмный фиксатор, вытяните ленту из гнезда, вставьте до упора и верните фиксатор. Можно тянуть детали мышью, нажимать на них или использовать Enter, когда модель в фокусе. Для вращения камеры потяните за свободный участок платы. Упражнение не меняет прогресс сборки на столе.
+
 [Сборка с крепежом](http://127.0.0.1:1040/#/device/nintendo-switch-lite/steps?direction=assembly&mode=service) · [Разборка с крепежом](http://127.0.0.1:1040/#/device/nintendo-switch-lite/steps?direction=disassembly&mode=service) · [Замена вентилятора](http://127.0.0.1:1040/#/device/nintendo-switch-lite/steps?direction=disassembly&mode=service&repair=cooling)
 
 По умолчанию включён «Крепёж». Полный маршрут содержит 107 операций. Из них 30 перемещений модулей, 48 винтов и 29 действий с фиксаторами, разъёмами и шлейфами. Отключите «Крепёж» для быстрой сборки.

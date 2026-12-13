@@ -11,6 +11,16 @@ export const sources=[
 export const tools={
  y:"Y00",y0:"Y0",y1:"Y1",jis1:"JIS 1",ph1:"PH1",jis:"JIS 00",fine:"JIS 000",pick:"Медиатор",blade:"Лопатка",tweezer:"Пинцет · нейлон"
 };
+// Plan, training sequence and movable connector use one coordinate frame.
+export const boardSockets=[
+ ["J01","board",71,-5,5.2,7.8,Math.PI/2,5,"Шлейф правого стика"],
+ ["J201","daughter",-76.1,5.2,4.8,5.6,-Math.PI/2,5,"Шлейф левого стика","daughter_zif_-78_5"],
+ ["J202","daughter",-74.7,22.85,5,11,Math.PI,6,"Шлейф громкости","daughter_zif_-75_22"],
+ ["J203","daughter",-88,-27,7.4,6.45,0,12,"Шлейф экрана · левая плата"]
+].map(([ref,owner,x,y,width,length,angle,pins,label,savedKey])=>({
+ // Preserve the keys of earlier workbench sessions when a seat moves.
+ ref,owner,x,y,width,length,angle,pins,label,key:savedKey||[owner,"zif",x,y].join("_")
+}));
 export const screws=[];
 function add(owner,tool,length,z,r,coords){
  for(const [x,y,side=0] of coords){
@@ -28,7 +38,7 @@ add("slot","fine",3.1,-4.05,1.02,[[41,38],[61,38],[41,27.7],[61,27.7]]);
 add("slot","fine",3.1,-1.59,1.04,[[28.7,23.89],[36.3,25.89],[37.1,39.1]]);
 add("board","fine",3.1,-.04,1.34,[[65,-22],[27,-22],[-4,-22]]);
 add("board","fine",4.5,-.04,1.34,[[93,24],[67,34],[28,35]]);
-add("daughter","fine",4.5,-.42,1.2,[[-96,24],[-74,24]]);
+add("daughter","fine",4.5,-.42,1.2,[[-96,24],[-73.15,17.4]]);
 add("daughter","fine",6,-.42,1.2,[[-73,-28],[-95,-26]]);
 add("leftEncoder","fine",3.5,-.93,.89,[[-92,20.4],[-78,20.4]]);
 add("rightEncoder","fine",3.5,-.93,.89,[[78,-5.4],[92,-5.4]]);

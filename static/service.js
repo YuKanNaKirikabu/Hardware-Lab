@@ -1,4 +1,4 @@
-import {screws,handhelds,sources} from "./service-map.js";
+import {screws,handhelds,sources,boardSockets} from "./service-map.js";
 
 // Batches are ordered top-to-bottom for teardown. Positions are shared by
 // the station and its close-up. The reverse route inverts every operation.
@@ -12,9 +12,8 @@ const locks=[
  ["flex","zif",-77,-28.21,"Шлейф на левой плате"],["harness","zif",-2,-29.54,"Межплатный шлейф · основная плата"],
  ["lcdFlex","zif",22,-29.56,"Шлейф дисплея"],["lcdFlex","zif",-2.7,-9,"Шлейф сенсора"],
  ["speakerL","socket",-66,-28,"Левый динамик"],["speakerR","socket",66,-28,"Правый динамик"],
- ["board","zif",71,-5,"Шлейф правого стика"],["daughter","zif",-78,5,"Шлейф левого стика"],
- ["daughter","zif",-75,22,"Шлейф громкости"],["daughter","zif",-88,-27,"Шлейф экрана · левая плата"]
-].map(([owner,kind,x,y,label])=>({key:[owner,kind,x,y].join("_"),owner,kind,x,y,label}));
+ ...boardSockets.map(({owner,x,y,label,key})=>[owner,"zif",x,y,label,key])
+].map(([owner,kind,x,y,label,key])=>({key:key||[owner,kind,x,y].join("_"),owner,kind,x,y,label}));
 export const verbs={
  loosen:"Выкрутить",tighten:"Закрутить",open:"Поднять фиксатор",close:"Опустить фиксатор",
  unclip:"Разомкнуть",clip:"Защёлкнуть",unplug:"Отсоединить",plug:"Подключить",

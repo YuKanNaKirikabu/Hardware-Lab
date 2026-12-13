@@ -54,11 +54,12 @@ function surfaces(filename){
 
 function check(code,cut){
  const {layout,refs,svg,at,owner}=makePlan(code,id=>id);
- assert.equal(refs.size,layout.parts.length);
+ const packages=[...refs.values()].filter(p=>p.type!=="zif");
+ assert.equal(packages.length,layout.parts.length);
  assert.equal(svg().match(/data-ref=/g).length,refs.size);
- const blocked=layout.blocked.slice(0,-refs.size);
+ const blocked=layout.blocked.slice(0,-packages.length);
  let total=0;
- for(const p of refs.values()){
+ for(const p of packages){
   const a=p.foot;
   assert.equal(at(p.id,p)?.ref,p.ref);
   for(const b of blocked)assert.ok(Math.abs(a.x-b.x)>=(a.w+b.w)/2+.12||

@@ -217,13 +217,15 @@ ring(chassis,steel,0,0,1.81,141.65,83,1.05,2.6,.88,.17);
 const board=part("board",-19,"electronics",{label:"PCB"});
 const mainPCB=boardLayout("hdh"),inputPCB=boardLayout("sub");
 const mainShape=poly(mainPCB.region);
-for(const x of [65,27,-4])mainShape.holes.push(hole(x,-22,1.41));
-extrude(board,pcb,mainShape,mainPCB.face+.55,1.1,.09,4,pcbUV(mainPCB));
+for(const {x,y} of screws.filter(s=>s.owner==="board"))mainShape.holes.push(hole(x,y,1.14));
+extrude(board,pcb,mainShape,mainPCB.face+.55,1.1,.09,12,pcbUV(mainPCB));
 const input=part("daughter",-19,"electronics",{label:"SUB"});
 const inputOutline=outline(-85,-1.7,29,60,3);
 inputOutline.holes.push(hole(-85,14.4,9.78));
-extrude(input,subMask,inputOutline,inputPCB.face+.54,1.08,.09,5,pcbUV(inputPCB));
-for(const [x,y] of [[65,-22],[27,-22],[-4,-22],[93,24],[67,34],[28,35],[0,-36]])mount(board,x,y,.3,1.9);
+for(const {x,y} of screws.filter(s=>s.owner==="daughter"))inputOutline.holes.push(hole(x,y,1.05));
+extrude(input,subMask,inputOutline,inputPCB.face+.54,1.08,.09,26,pcbUV(inputPCB));
+for(const [x,y,r] of mainPCB.holes)mount(board,x,y,mainPCB.face-.04,r);
+for(const [x,y,r] of inputPCB.holes)if(r<3)mount(input,x,y,inputPCB.face-.04,r);
 
 
 const membrane=part("pads",16,"chassis");

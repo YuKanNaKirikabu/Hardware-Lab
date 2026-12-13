@@ -6,6 +6,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {modelKind} from "./practice.js";
 import {paintShell} from "./finishes.js";
 import {addSockets} from "./sockets.js";
+import {socketPractice} from "./socket-practice.js";
 
 const clamp=THREE.MathUtils.clamp;
 const cameraViews={iso:[.41,.25,1],front:[0,0,1],back:[0,0,-1],side:[1,.04,.05],top:[0,1,.05]};
@@ -129,7 +130,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  const loader=new GLTFLoader(), ray=new THREE.Raycaster(), pointer=new THREE.Vector2(),nodes=new Map(),home=new Map(),vectors=new Map(),mats=[];
  const links=new THREE.Group();scene.add(links);
  const aborter=new AbortController();let disposed=false,frame=0,last=0,mode="outside",amount=0,chosen="",hidden=new Set(),removed=new Set(),staged=new Set(),activeConn="",fault="",animPart="",animStart=0,model,radius=2,mixer,clips=[],activeClip=null,camGoal=null,targetGoal=null;
- let disposeFinish=()=>{};
+ let disposeFinish=()=>{},practice=null;
  let ready=false,preset="iso",solo="",firstState=true;
  const corners=[];
  function wake(){if(!frame&&!disposed)frame=requestAnimationFrame(draw)}
@@ -183,7 +184,11 @@ export async function makeViewer(host,d,onPick,onStatus){
    const arc=new THREE.Quaternion().slerp(delta,.2);
    controls.target.lerp(targetGoal,.2);camera.position.copy(from.applyQuaternion(arc)).multiplyScalar(length).add(controls.target);
    moving=true;
-   if(camera.position.distanceToSquared(camGoal)<.0003&&controls.target.distanceToSquared(targetGoal)<.0003){camGoal=null;targetGoal=null}}
+   const tolerance=mode==="board"?.000001:.0003;
+   if(camera.position.distanceToSquared(camGoal)<tolerance&&controls.target.distanceToSquared(targetGoal)<tolerance){
+    camera.position.copy(camGoal);controls.target.copy(targetGoal);camGoal=null;targetGoal=null;
+   }
+  }
   if(activeClip){
    mixer.update(dt);
    if(!activeClip.isRunning()){activeClip.stop();activeClip=null}
@@ -287,11 +292,11 @@ export async function makeViewer(host,d,onPick,onStatus){
  function clearMoves(){release();translations.clear();wake()}
  canvas.addEventListener("pointerdown",e=>{start=[e.clientX,e.clientY]});
  canvas.addEventListener("pointerup",e=>{if(!ready||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;start=null;pointerPos(e);ray.setFromCamera(pointer,camera);
-  const hit=hitAt(e);if(hit)onPick(hit.object.userData.part,model.worldToLocal(hit.point.clone()).multiplyScalar(28));
+  const hit=hitAt(e);if(hit)onPick(hit.object.userData.part,model.worldToLocal(hit.point.clone()).multiplyScalar(28),hit.object.userData.socket);
  });
  canvas.addEventListener("keydown",e=>{if(e.key==="Home"){setView();e.preventDefault()}});
  function clear(){
-  disposed=true;aborter.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();mixer?.stopAllAction();
+  disposed=true;practice?.dispose();aborter.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();mixer?.stopAllAction();
   scene.traverse(n=>{n.geometry?.dispose();for(const m of [].concat(n.material||[])){for(const value of Object.values(m))if(value?.isTexture)value.dispose();m.dispose?.()}});
   disposeFinish();disposeStudio();renderer.dispose();renderer.forceContextLoss?.();canvas.remove()
  }
@@ -299,7 +304,12 @@ export async function makeViewer(host,d,onPick,onStatus){
   const source=await sceneSource(d.model,aborter.signal);
   if(!host.isConnected){clear();return null}
   const asset=await loader.parseAsync(source,"");if(!host.isConnected){clear();return null}
-  model=asset.scene;if(kind==="hdh")addSockets(model);clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
+  model=asset.scene;
+  if(kind==="hdh"){
+   const sockets=addSockets(model);
+   practice=socketPractice(canvas,camera,sockets,hitAt,wake,()=>{camGoal=targetGoal=null;start=null});
+  }
+  clips=asset.animations;scene.add(model);if(clips.length)mixer=new THREE.AnimationMixer(model);
   const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw new Error("Сцена без геометрии");
   const center=box.getCenter(new THREE.Vector3());radius=Math.max(.35,box.getBoundingSphere(new THREE.Sphere()).radius);
   const wrapper=new THREE.Group();scene.add(wrapper);wrapper.add(model);wrapper.position.copy(center).multiplyScalar(-1);
@@ -355,15 +365,19 @@ export async function makeViewer(host,d,onPick,onStatus){
   paint();wake()
  }
  return {dispose:clear,state,setView,clearMoves,move(enable){moveEnabled=enable;if(!enable)release()},zoom(f){preset=null;const dir=camera.position.clone().sub(controls.target).multiplyScalar(f);camGoal=controls.target.clone().add(dir.clampLength(controls.minDistance,controls.maxDistance));targetGoal=controls.target.clone();wake()},
+ trainSocket(key,onChange){practice?.select(key,onChange)},
  focusFootprint(part,face,overhead=false){
   if(mode!=="board"||!part)return;
   preset=null;
   const {x,y,w,h}=part.foot;
   // Measurements in the shared PCB frame. The GLB is centred in a wrapper.
-  targetGoal=model.localToWorld(new THREE.Vector3(x,y,face-(overhead?.02:.43)).multiplyScalar(1/28));
-  const size=Math.max(h,w/camera.aspect);
+  const zif=part.type==="zif",origin=new THREE.Vector3(x,y,face-(overhead?.02:.43));
+  if(zif)origin.add(new THREE.Vector3(1.37*Math.sin(part.angle),-1.37*Math.cos(part.angle),-.24));
+  targetGoal=model.localToWorld(origin.multiplyScalar(1/28));
+  const size=zif?Math.max(7.7,(Math.max(7.7,w+.8))/camera.aspect):Math.max(h,w/camera.aspect);
   const distance=Math.max(.31,1.42*size/(56*Math.tan(camera.fov*Math.PI/360)));
   const dir=overhead?new THREE.Vector3(0,0,-1):new THREE.Vector3(.83,.41,-1).normalize();
+  if(zif)dir.set(.33,-.74,-1).applyAxisAngle(new THREE.Vector3(0,0,1),part.angle).normalize();
   camGoal=dir.multiplyScalar(distance).add(targetGoal);
   wake();
  },

@@ -2,7 +2,7 @@
 // Coordinates are in mm looking through the screen. These are training
 // footprints, not reference designators, dimensions or pinouts from a vendor.
 import {gameBoyLayout} from "./gameboy-layout.js";
-import {handhelds,screws} from "./service-map.js";
+import {handhelds,screws,boardSockets} from "./service-map.js";
 
 export const hdhPackages=[
  ["soc",40,3.8,18,18,"Tegra","soc"],["ram",55.89,10.36,9.6,14.4,"RAM","dram"],
@@ -58,10 +58,15 @@ export function boardLayout(code){
    [agb?14:7,agb?-23:-14,12.8,8.5],[spec.speaker[0]-13,spec.speaker[1],10,10]);
   if(agb)reserve([50,24,8,6],[-50,24,8,6]);
  }else if(sub){
-  reserve([-75,22,6,5],[-88,-27,8.8,5.1],[-78,5,4.7,6.6],[-77,-28.21,7.5,3.7]);
+  reserve([-77,-28.21,7.5,3.7]);
  }else{
-  reserve([0,-40,11.3,11.5],[48.5,-39,15.2,11.5],[71,-5,5,7],[-3.84,-15.58,4,8.4],
+  reserve([0,-40,11.3,11.5],[48.5,-39,15.2,11.5],[-3.84,-15.58,4,8.4],
    [-2,-29.54,7.4,4],[22,-29.56,16,4],[-2.7,-9,4,7.2],[1.1,-20,4,16]);
+ }
+ if(!gb)for(const {owner:id,x,y,width,angle} of boardSockets){
+  if(id!==owner)continue;
+  const along=Math.abs(Math.sin(angle))>.5;
+  reserve([x,y,along?4.7:width+1.1,along?width+1.1:4.7]);
  }
  const inBoard=b=>corners(b).every(([x,y])=>within(region,x,y))&&
   !holes.some(([x,y,r])=>Math.hypot(Math.max(0,Math.abs(b.x-x)-b.w/2),Math.max(0,Math.abs(b.y-y)-b.h/2))<r+.18);

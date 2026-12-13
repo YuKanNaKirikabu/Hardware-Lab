@@ -1,9 +1,11 @@
 import {esc} from "./common.js";
+import {boardSockets} from "./service-map.js";
 import {boardLayout,hdhPackages} from "./pcb-layout.js";
 import {gameBoyLayout} from "./gameboy-layout.js";
 
 const kinds={lead:"Микросхема",bga:"Микросхема",R:"Резистор",C:"Конденсатор"};
 export const notes={
+ zif:"В этой тренировке четыре действия. Откройте тёмный фиксатор, выньте шлейф, вставьте его обратно и опустите фиксатор. Тяните за детали в 3D или нажимайте на них. Клавиша Enter выполняет шаг, когда в фокусе модель.",
  lead:"Выводы выходят из боковых граней корпуса, изгибаются и ложатся на площадки. Поверните модель, чтобы рассмотреть припой у основания и на концах выводов.",
  bga:"Контакты находятся снизу. Шарики припоя соединяют подложку микросхемы с платой. Нажмите «Площадки», чтобы рассмотреть их расположение под корпусом.",
  R:"Резистор ограничивает ток. На модели видны тёмный корпус и два металлизированных торца. Припой соединяет каждый торец с отдельной площадкой.",
@@ -23,8 +25,15 @@ export function makePlan(code,name){
   const label=major?spec.find(([id])=>id===p.id)[5]:"";
   refs.set(p.ref,{...p,major,label,title:p.ref+" · "+(major?name(p.id):kinds[p.type])});
  }
+ const sockets=code==="hdh"||sub?boardSockets.filter(s=>s.owner===owner):[];
+ for(const s of sockets){
+  const sideways=Math.abs(Math.sin(s.angle))>.5;
+  const w=sideways?3.2:s.width+.48,h=sideways?s.width+.48:3.2;
+  refs.set(s.ref,{...s,id:owner,type:"zif",w,h,foot:{x:s.x,y:s.y,w,h},title:s.ref+" · "+s.label});
+ }
  const ids=new Set([owner,...spec.map(([id])=>id)]);
- function at(id,{x,y}){
+ function at(id,{x,y},socket){
+  if(socket)return [...refs.values()].find(p=>p.key===socket);
   for(const p of refs.values()){
    const b=p.foot;
    if(p.id===id&&Math.abs(b.x-x)<=b.w/2&&Math.abs(b.y-y)<=b.h/2)return p;
@@ -62,7 +71,14 @@ export function makePlan(code,name){
    }
    s+='</g>';
   }
-  for(const p of refs.values())item(p.id,p.x,p.y,p.w,p.h,p.label,p);
+  for(const p of refs.values()){
+   if(p.type!=="zif"){item(p.id,p.x,p.y,p.w,p.h,p.label,p);continue}
+   const half=p.width/2;
+   s+='<g data-ref="'+p.ref+'" transform="translate('+(-p.x)+' '+(-p.y)+') rotate('+(p.angle*180/Math.PI)+')"><title>'+esc(p.title)+'</title>'+
+    '<rect x="'+(-half+.34)+'" y="0" width="'+(p.width-.68)+'" height="'+Math.min(3.35,p.length)+'" fill="#d28742"/>'+
+    '<rect class="package" x="'+(-half)+'" y="-1.56" width="'+p.width+'" height="2.64" rx=".26" fill="#fffdf3" stroke="#69847c" stroke-width=".19"/>'+
+    '<rect x="'+(-half+.26)+'" y="-.36" width="'+(p.width-.52)+'" height="1.1" rx=".14" fill="#3c354c"/></g>';
+  }
   for(const row of extras)item(...row);
   return s+'<rect class="pcb-target" pointer-events="none" visibility="hidden" rx=".36" fill="none" stroke="#8731d1" stroke-width=".45"/></svg>';
  }

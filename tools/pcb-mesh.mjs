@@ -40,6 +40,29 @@ const endJoint=section([[-.25,.029],[-.25,.087],[.084,.092],[.108,.22],
 const ball=new T.SphereGeometry(1,8,5);
 const HALF=Math.PI/2;
 
+// A narrow fillet catches the studio lights along the ceramic and end caps.
+// Share geometry among equal packages, including the seam vertices.
+const bevels=new Map();
+function smd(board,finish,x,y,z,w,h,d,angle=0){
+ const key=[w,h,d].join(",");
+ if(!bevels.has(key)){
+  const g=new T.BoxGeometry(1,1,1,3,3,3);
+  const {position,normal,uv}=g.attributes;
+  const radius=.036,v=new T.Vector3(),n=new T.Vector3();
+  for(let i=0;i<position.count;i++){
+   v.fromBufferAttribute(position,i);
+   n.set(...v.toArray().map(a=>Math.abs(a)>.45?Math.sign(a):0)).normalize();
+   v.set(Math.sign(v.x)*(w/2-radius),Math.sign(v.y)*(h/2-radius),Math.sign(v.z)*(d/2-radius));
+   v.addScaledVector(n,radius);
+   position.setXYZ(i,v.x,v.y,v.z);
+   normal.setXYZ(i,n.x,n.y,n.z);
+   uv.setXY(i,.5,.5);
+  }
+  bevels.set(key,g);
+ }
+ add(board,finish,bevels.get(key),x,y,z,[0,0,angle]);
+}
+
 export function populate(board,layout){
  const z=layout.face,gb=layout.code==="cgb"||layout.code==="agb";
  for(const {id,type,x,y,w,h,pads} of layout.parts){
@@ -58,7 +81,7 @@ export function populate(board,layout){
   }
   if(type==="R"||type==="C"){
    const height=type==="C"?.49:.355;
-   box(board,type==="C"?ceramic:resistor,x,y,z-.094-height/2,w,h,height);
+   smd(board,type==="C"?ceramic:resistor,x,y,z-.094-height/2,w,h,height);
   }
   for(const [u,v,dx,dy] of pads){
    const angle=Math.atan2(dy,dx);
@@ -70,7 +93,7 @@ export function populate(board,layout){
    }else{
     const width=dx?h:w,depth=type==="C"?.54:.405;
     box(board,copper,u,v,z-.016,.724,width+.103,.036,[0,0,angle]);
-    box(board,alloy,u,v,z-.067-depth/2,.287,width+.042,depth,[0,0,angle]);
+    smd(board,alloy,u,v,z-.067-depth/2,.287,width+.042,depth,angle);
     add(board,tin,endJoint,u,v,z,rotation,[1,1,(width+.05)/.89]);
    }
   }

@@ -104,6 +104,10 @@ class HardwareLabTests(unittest.TestCase):
                     self.assertTrue(lo > right or hi < left)
 
     @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста плат")
+    def test_socket_movement(self):
+        subprocess.run(["node", str(ROOT / "tests" / "sockets.mjs")], check=True, timeout=30)
+
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста плат")
     def test_exported_solder_joints(self):
         subprocess.run(["node", str(ROOT / "tests" / "pcb.mjs")], check=True, timeout=30)
 

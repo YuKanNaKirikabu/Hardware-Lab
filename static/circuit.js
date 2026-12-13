@@ -21,7 +21,7 @@ export async function mountCircuit(root,d,params){
   '<button class="btn" id="net-plan">Связи узла</button><a id="open-node" class="btn">'+icon("cube")+' Открыть в 3D</a></section>'+
   '<div class="net-grid"><section class="viewport-panel"><div id="net-map"></div><div class="net-credit"></div></section>'+
   '<section class="viewport-panel"><div class="stage"><div class="stage-name" id="renderstate">Загружаем 3D…</div></div><div class="net-tools">'+
-  '<button class="btn" id="focus-net">Приблизить узел</button><button class="btn" id="lands-net" hidden>Площадки</button><button class="btn" id="reset-net">Общий вид</button></div></section></div>'+
+  '<button class="btn" id="focus-net">Приблизить узел</button><button class="btn" id="lands-net" hidden>Площадки</button><button class="btn" id="reset-net">Общий вид</button><button class="btn" id="train-net" hidden>Шлейф</button></div><div class="zif-hint" hidden aria-live="polite"></div></section></div>'+
   '<section class="panel net-list"><h3></h3><p></p><div id="net-links"></div></section>';
  const el=sel=>$(sel,root),host=el("#net-map"),credit=el(".net-credit");
  const button=id=>'<button class="net-node" data-link="'+esc(id)+'">'+esc(name(id))+'</button>';
@@ -31,7 +31,10 @@ export async function mountCircuit(root,d,params){
    host.className="layout-pcb";
    host.innerHTML=plan.svg();
    credit.innerHTML='<div class="pcb-controls"><select aria-label="Обозначение на плате" id="pcb-ref"><option value="">Выбрать деталь…</option>'+
-    [...plan.refs.values()].map(p=>option(p.ref,p.title)).join("")+'</select><span>Учебная разметка. Выберите деталь на плане или в 3D.</span></div>';
+    [["J","Разъёмы"],["U","Микросхемы"],["C","Конденсаторы"],["R","Резисторы"]].map(([prefix,label])=>{
+     const items=[...plan.refs.values()].filter(p=>p.ref.startsWith(prefix));
+     return items.length?'<optgroup label="'+label+'">'+items.map(p=>option(p.ref,p.title)).join("")+'</optgroup>':"";
+    }).join("")+'</select><span>Учебная разметка. Выберите деталь на плане или в 3D.</span></div>';
    el("#pcb-ref").onchange=e=>{
     const p=plan.refs.get(e.target.value);
     focus(p?.id||plan.owner,true,p);
@@ -50,7 +53,7 @@ export async function mountCircuit(root,d,params){
    for(const [k,v] of Object.entries({x:-x-w/2-.33,y:-y-h/2-.33,width:w+.66,height:h+.66}))frame.setAttribute(k,v);
   }
  }
- function updateScene(overview=false){
+ function updateScene(){
   if(!view)return;
   const inner=["chassis","pads","leftEncoder","rightEncoder","lcdFlex","flex","harness","padAB","padD","ribbon","aaTop","aaBottom"].includes(chosen);
   const mode=!precise?"exploded":planFor(chosen)?"board":inner?"exploded":chosen==="shield"?"outside":d.parts.find(p=>p.id===chosen)?.internal?"inside":"outside";
@@ -58,7 +61,14 @@ export async function mountCircuit(root,d,params){
   if(plan&&plan===main)hidden.push("daughter");
   if(exposed)hidden.push(chosen);
   view.state({mode,chosen:plan?"":chosen,amount:mode==="exploded"?.72:0,hidden,solo:plan&&plan===sub?"daughter":""});
-  if(detail&&!overview)view.focusFootprint(detail,plan.layout.face,exposed);
+  const hint=el(".zif-hint");
+  hint.hidden=detail?.type!=="zif";
+  view.trainSocket(detail?.key||"",(step,tip)=>{
+   hint.textContent=(step<4?String(step+1)+" / 4 · ":"")+tip;
+   hint.classList.toggle("done",step===4);
+   el("#train-net").textContent=step===4?"Повторить":"Сначала";
+  });
+  if(detail)view.focusFootprint(detail,plan.layout.face,exposed);
   else view.setView(plan?"pcb":["shell","shield"].includes(chosen)?"back":"iso",true);
  }
  function focus(id,force=!!plan,part){
@@ -78,6 +88,8 @@ export async function mountCircuit(root,d,params){
   el("#net-plan").setAttribute("aria-pressed",!plan);
   el("#board-plan")?.setAttribute("aria-pressed",plan===main);
   el("#sub-plan")?.setAttribute("aria-pressed",plan===sub);
+  el("#train-net").hidden=!(plan&&code==="hdh"&&(!detail||detail.type==="zif"));
+  el("#train-net").textContent="Шлейф";
   el("#lands-net").hidden=!detail?.major;
   el("#lands-net").setAttribute("aria-pressed","false");
   el("#lands-net").textContent="Площадки";
@@ -120,11 +132,16 @@ export async function mountCircuit(root,d,params){
    d.parts.find(p=>p.id===chosen).description+" "+notes[detail.type];
   updateScene();
  };
+ el("#train-net").onclick=()=>{
+  const p=detail?.type==="zif"?detail:plan.refs.get(plan===main?"J01":"J201");
+  view?.trainSocket("");
+  focus(p.id,true,p);
+ };
  el("#reset-net").onclick=()=>focus(chosen);
  focus(chosen,!!plan,initial);
  const status=el("#renderstate");
  try{
-  view=await makeViewer(el(".stage"),d,(id,point)=>focus(id,!!plan,plan&&point?plan.at(id,point):null),s=>status.textContent=s);
+  view=await makeViewer(el(".stage"),d,(id,point,socket)=>focus(id,!!plan,plan&&point?plan.at(id,point,socket):null),s=>status.textContent=s);
   updateScene();
  }catch(e){status.textContent=e.message}
  return ()=>view?.dispose();

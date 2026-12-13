@@ -118,6 +118,8 @@ body:has(.full-table){overflow:hidden}
 .pcb-controls select{flex:1;min-width:110px;width:170px;max-width:100%;background:#222834;color:#e5e9f2;border-radius:7px;border:1px solid #494d5c;font:inherit;padding:9px}
 .pcb-controls span{flex:1 1 124px;font-size:12px;line-height:1.35}
 .net-tools [hidden],.pcb-controls[hidden]{display:none}
+.zif-hint{margin:0 12px 12px;padding:9px 12px;border-radius:7px;background:#302a42;color:#e3ceff;font-size:13px;font-weight:600;line-height:1.35}
+.zif-hint.done{background:#193b35;color:#a6ebc5}
 .net-tools [aria-pressed=true]{background:#423459;border-color:#9673c8}
 .net-tools .btn{min-height:36px;font-size:13px;padding:7px 10px}
 .logic-net{display:flex;overflow:auto;gap:9px;align-items:center;padding:14px;background-color:#17212b;background-image:radial-gradient(#75829733 .8px,transparent 1px);background-size:16px 16px}
