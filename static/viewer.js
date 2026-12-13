@@ -131,7 +131,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  const links=new THREE.Group();scene.add(links);
  const aborter=new AbortController();let disposed=false,frame=0,last=0,mode="outside",amount=0,chosen="",hidden=new Set(),removed=new Set(),staged=new Set(),activeConn="",fault="",animPart="",animStart=0,model,radius=2,mixer,clips=[],activeClip=null,camGoal=null,targetGoal=null;
  let disposeFinish=()=>{},practice=null;
- let ready=false,preset="iso",solo="",firstState=true;
+ let product=false,ready=false,preset="iso",solo="",firstState=true;
  const corners=[];
  function wake(){if(!frame&&!disposed)frame=requestAnimationFrame(draw)}
  function paint(){
@@ -223,7 +223,10 @@ export async function makeViewer(host,d,onPick,onStatus){
   }
   const dir=new THREE.Vector3(...(cameraViews[view]||cameraViews.iso)).normalize();
   // Look across the separated layers instead of through the front layer.
-  if(precision&&view==="iso")autoDirection(mode,amount,dir);
+  if(product&&view==="iso"&&amount===0){
+   const direction=model.userData.photoView;
+   if(direction)dir.fromArray(direction).normalize();
+  }else if(precision&&view==="iso")autoDirection(mode,amount,dir);
   else if(view==="iso"&&nodes.size>2){
    const side=new THREE.Vector3(2.65,.88,1).normalize();
    dir.lerp(side,THREE.MathUtils.smoothstep(amount,0,.92)).normalize();
@@ -231,7 +234,7 @@ export async function makeViewer(host,d,onPick,onStatus){
   // Fit each part's target bounds to the perspective frustum, including depth.
   const right=new THREE.Vector3().crossVectors(camera.up,dir).normalize();
   const up=new THREE.Vector3().crossVectors(dir,right);
-  const height=Math.tan(camera.fov*Math.PI/360)*(precision?.92:.83);
+  const height=Math.tan(camera.fov*Math.PI/360)*(precision||product?.92:.83);
   const width=height*camera.aspect,point=new THREE.Vector3();
   let dist=Math.max(controls.minDistance,radius*1.7);
   for(const {corner,offset,role} of corners){
@@ -341,7 +344,14 @@ export async function makeViewer(host,d,onPick,onStatus){
      mats.push({id,mat,glow:mat.emissive?.clone(),intensity:mat.emissiveIntensity,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
     n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material)
   });
-  if(precision)disposeFinish=finishSurfaces(model,renderer);
+  product=model.children.some(n=>n.userData.assembly==="catalog");
+  if(product){
+   const authored=model.children.find(n=>n.userData.photoView);
+   model.userData.photoView=authored?.userData.photoView;
+   camera.fov=27;camera.updateProjectionMatrix();
+   if(renderer.isWebGLRenderer)renderer.toneMappingExposure=.86;
+  }
+  if(precision||product)disposeFinish=finishSurfaces(model,renderer);
   for(const [index,c] of d.connections.entries()){
    if(!nodes.has(c.a)||!nodes.has(c.b))continue;
    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(9),3));

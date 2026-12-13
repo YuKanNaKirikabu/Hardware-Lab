@@ -8,19 +8,23 @@ const srgb=Float32Array.from({length:256},(_,i)=>T.ColorManagement.colorSpaceToW
    new T.Color(i/255,i/255,i/255),T.SRGBColorSpace).r);
 const gamma=Uint8Array.from({length:4096},(_,i)=>Math.min(255,Math.round(255*Math.pow(i/4095,1/2.2))));
 function film(v){return gamma[Math.min(4095,Math.round(4095*Math.max(0,v>.81?.81+.19*(1-Math.exp((.81-v)/.19)):v)))]}
-export function preview(mode){
-  const front=!mode,exploded=mode==="-parts";
+export function preview(mode,options={}){
+  const front=!mode||mode.startsWith("-finish-"),exploded=mode==="-parts";
   const rgba=Buffer.alloc(4*N),depth=new Float32Array(N).fill(-1e5);
   const stack=[],bounds=new T.Box3(),q=new T.Vector3(),v=new T.Vector3();
-  const camera=new T.Vector3(...(front?[.33,.47,1]:exploded?[1.15,.62,-1]:[.02,.18,-1]));
+  const camera=new T.Vector3(...(options.camera||(front?[.33,.47,1]:exploded?[1.15,.62,-1]:[.02,.18,-1])));
   const pose=new T.Matrix4().lookAt(camera,new T.Vector3(),new T.Vector3(0,1,0)).invert();
-  pose.premultiply(new T.Matrix4().makeRotationZ(front?-.115:exploded?.03:.039));
+  pose.premultiply(new T.Matrix4().makeRotationZ(options.roll??(front?-.115:exploded?.03:.039)));
   for(const o of parts.values()){
     if(!front&&["cover","shield"].includes(o.role))continue;
     for(const [name,b] of o.batches){
       const ps=new Float32Array(b.pos.length),normals=new Float32Array(b.normal.length);
       for(let i=0;i<ps.length;i+=3){
-        q.fromArray(b.pos,i);if(exploded)q.z+=o.z*.94;
+        q.fromArray(b.pos,i);
+        if(exploded){
+          const owner=parts.get(o.parent)||o;
+          q.x+=owner.dx||0;q.y+=owner.dy||0;q.z+=owner.z*.94;
+        }
         q.applyMatrix4(pose).toArray(ps,i);bounds.expandByPoint(q);
         v.fromArray(b.normal,i).transformDirection(pose).toArray(normals,i);
       }
@@ -50,11 +54,12 @@ export function preview(mode){
           if(u<-.00001||v<-.00001||l<-.00001)continue;
           const i=y*W+x,z=u*ps[a+2]+v*ps[b+2]+l*ps[c+2];
           if(z<=depth[i])continue;
-          depth[i]=z;
           let nx=u*normals[a]+v*normals[b]+l*normals[c],ny=u*normals[a+1]+v*normals[b+1]+l*normals[c+1];
           let nz=u*normals[a+2]+v*normals[b+2]+l*normals[c+2];
           const U=u*uv[ia]+v*uv[ib]+l*uv[ic], V=u*uv[ia+1]+v*uv[ib+1]+l*uv[ic+1];
           const ci=(Math.floor((V-Math.floor(V))*h)*w+Math.floor((U-Math.floor(U))*w))*3;
+          if(m.map==="legend"&&pixels[ci]<107)continue;
+          depth[i]=z;
           const sun=Math.max(0,-nx*.54+ny*.56+nz*.63);
           const fill=Math.max(0,nx*.8+ny*.17+nz*.36);
           const bright=.21+.15*ny+.24*fill+.91*sun;
@@ -64,7 +69,7 @@ export function preview(mode){
           const reflection=.21+Math.abs(ny)*.38+Math.abs(nx)*.23+strip*.94+highlight*1.6;
           const spec=(.023+fresnel*.14)*(strip+highlight*4+.24*fill)*(1-r*.72);
           const glare=Math.exp(-Math.pow((x+y*.52-W*.345)/W,2)/.019);
-          const display=m.map==="display",glass=display||m.name==="glass";
+          const display=m.map==="display"||m.map==="touch",glass=display||m.name==="glass";
           const glareAmount=glass?(.013+.053*glare):0;
           const intensity=display?1.06:bright*(1-metal)+reflection*metal;
           rgba[4*i]=film(m.color.r*srgb[pixels[ci]]*intensity+spec+glareAmount*.84);

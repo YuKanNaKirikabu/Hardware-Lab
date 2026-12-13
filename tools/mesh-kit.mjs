@@ -96,7 +96,8 @@ function getMap(key){
   }
   return textures.get(key);
 }
-export function exportGLB(filename,assembly="hdh"){
+export function exportGLB(filename,assembly="hdh",scale=SCALE){
+  const roots=new Map();
   const doc={asset:{version:"2.0",generator:"Hardware Lab / "+assembly.toUpperCase()+" study"},scene:0,scenes:[{nodes:[]}],
     nodes:[],meshes:[],materials:[],images:[],textures:[],bufferViews:[],accessors:[],animations:[]};
   const blocks=[];let byteOffset=0;
@@ -129,7 +130,8 @@ export function exportGLB(filename,assembly="hdh"){
     const pbrMetallicRoughness={baseColorFactor:[...m.color.toArray(),1],metallicFactor:m.metallic,
       roughnessFactor:m.roughness,baseColorTexture:{index:banks.get(m.map)}};
     const material={name:id,pbrMetallicRoughness};
-    if(m.map==="display"){
+    if(m.map==="legend")Object.assign(material,{alphaMode:"MASK",alphaCutoff:.42});
+    if(m.map==="display"||m.map==="touch"){
       material.emissiveFactor=[.52,.52,.52];material.emissiveTexture={index:banks.get(m.map)};
     }
     const result=doc.materials.push(material)-1;swatches.set(id,result);return result;
@@ -138,10 +140,13 @@ export function exportGLB(filename,assembly="hdh"){
   for(const [name,component] of parts){
     const pivot=component.pivot||component.bounds.getCenter(new T.Vector3()).toArray();
     const root=doc.nodes.length;
-    const offset=[component.dx||0,component.dy||0,component.z].map(x=>x*SCALE);
-    doc.scenes[0].nodes.push(root);
-    doc.nodes.push({name,translation:pivot.map(x=>x*SCALE),children:[root+1],
-      extras:{offset,role:component.role,assembly,...(component.label?{legend:component.label}:{})}});
+    const offset=[component.dx||0,component.dy||0,component.z].map(x=>x*scale);
+    const parent=component.parent?roots.get(component.parent):null;
+    if(component.parent&&!parent)throw Error("Missing assembly "+component.parent);
+    (parent?doc.nodes[parent.root].children:doc.scenes[0].nodes).push(root);
+    roots.set(name,{root,pivot});
+    doc.nodes.push({name,translation:pivot.map((x,i)=>(x-(parent?parent.pivot[i]:0))*scale),children:[root+1],
+      extras:{offset,role:component.role,assembly,...(component.photoView?{photoView:component.photoView}:{}),...(component.label?{legend:component.label}:{})}});
     const batch={name:name+"_body",primitives:[]};
     doc.nodes.push({name:name+"_geometry",mesh:doc.meshes.push(batch)-1});
     for(const [m,b] of component.batches){
@@ -154,7 +159,7 @@ export function exportGLB(filename,assembly="hdh"){
         if(!used.has(key)){
           used.set(key,ps.length/3);
           for(let a=0;a<3;a++){
-            ps.push((b.pos[z+a]-pivot[a])*SCALE);normals.push(b.normal[z+a]);
+            ps.push((b.pos[z+a]-pivot[a])*scale);normals.push(b.normal[z+a]);
           }
           uv.push(b.uv[t],b.uv[t+1]);
         }
@@ -173,15 +178,21 @@ export function exportGLB(filename,assembly="hdh"){
       times.push(phase*(spin?1.8:stick?1.15:.72));
       if(spin)out.push(0,0,Math.sin(phase*Math.PI*7),Math.cos(phase*Math.PI*7));
       else if(stick)out.push(0,Math.sin(t*.14),0,Math.cos(t*.14));
-      else out.push(0,0,-t*motion*SCALE);
+      else if(motion.rotation){
+       const [x,y,z,angle]=motion.rotation,s=Math.sin(angle*t/2);
+       out.push(x*s,y*s,z*s,Math.cos(angle*t/2));
+      }else if(motion.travel)out.push(...motion.travel.map(v=>v*t*scale));
+      else out.push(0,0,-t*motion*scale);
     }
-    const key=component.anim||name;
-    if(!clips.has(key))clips.set(key,{name:"mechanism-"+key,samplers:[],channels:[]});
-    const clip=clips.get(key),turning=spin||stick;
-    const sampler=clip.samplers.push({input:acc(times,"SCALAR",false,true),output:acc(out,turning?"VEC4":"VEC3")})-1;
-    clip.channels.push({sampler,target:{node:root+1,path:turning?"rotation":"translation"}});
+    const turning=spin||stick||!!motion.rotation;
+    const input=acc(times,"SCALAR",false,true),output=acc(out,turning?"VEC4":"VEC3");
+    for(const key of [component.anim||component.parent||name,...(component.also||[])]){
+      if(!clips.has(key))clips.set(key,{name:"mechanism-"+key,samplers:[],channels:[]});
+      const clip=clips.get(key),sampler=clip.samplers.push({input,output})-1;
+      clip.channels.push({sampler,target:{node:root+1,path:turning?"rotation":"translation"}});
+    }
   }
-  doc.animations=[...clips.values()];doc.buffers=[{byteLength:byteOffset}];
+  if(clips.size)doc.animations=[...clips.values()];doc.buffers=[{byteLength:byteOffset}];
   let payload=Buffer.from(JSON.stringify(doc));
   payload=Buffer.concat([payload,Buffer.alloc((4-payload.length%4)%4,32)]);
   const header=Buffer.alloc(20),bin=Buffer.alloc(8);
