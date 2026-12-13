@@ -88,6 +88,47 @@ class HardwareLabTests(unittest.TestCase):
                     if material["name"].startswith("legends "):
                         self.assertEqual(material["alphaMode"], "MASK")
 
+    def test_controller_surfaces_and_pivots(self):
+        pads = [d for d in self.devices if d["profile"] == "pad"]
+        self.assertTrue(pads)
+        for d in pads:
+            with self.subTest(device=d["slug"]):
+                with (ROOT / "static" / d["model"].lstrip("/")).open("rb") as stream:
+                    length = struct.unpack_from("<I", stream.read(20), 12)[0]
+                    scene = json.loads(stream.read(length))
+                maps = set()
+                for material in scene["materials"]:
+                    if "normalTexture" in material:
+                        ref = material["normalTexture"]
+                        source = scene["textures"][ref["index"]]["source"]
+                        image = scene["images"][source]
+                        self.assertEqual(image["mimeType"], "image/png")
+                        self.assertGreater(ref.get("scale", 1), 0)
+                        maps.add(image["name"])
+                self.assertIn("rubber-weave", maps)
+                if d["shape"] in {"sense", "edge"}:
+                    self.assertIn("grip-symbols", maps)
+                if d["shape"] not in {"ds1", "ds2", "ds3"}:
+                    self.assertIn("grip-stipple", maps)
+                ext = "KHR_materials_clearcoat"
+                self.assertIn(ext, scene.get("extensionsUsed", []))
+                self.assertTrue(any(ext in m.get("extensions", {}) for m in scene["materials"]))
+                # Each trigger and joystick must still rotate about its own pivot.
+                clips = {a["name"]: a for a in scene["animations"]}
+                for group in ("sticks", "triggers"):
+                    channels = clips["mechanism-" + group]["channels"]
+                    targets = {scene["nodes"][c["target"]["node"]]["name"]
+                               for c in channels if c["target"]["path"] == "rotation"}
+                    self.assertEqual(targets, {group + "__" + side + "_geometry"
+                                               for side in ("left", "right")})
+                self.assertEqual(clips["mechanism-buttons"]["channels"][0]["target"]["path"], "translation")
+
+    @unittest.skipUnless(shutil.which("node"), "Требуется Node.js для теста отделки")
+    def test_controller_finishes(self):
+        pads = [d for d in self.devices if d["profile"] == "pad"]
+        subprocess.run(["node", str(ROOT / "tests" / "finishes.mjs")],
+                       input=json.dumps(pads).encode(), check=True, timeout=30)
+
     def test_lite_assembly_paths(self):
         lite = next(d for d in self.devices if d["slug"] == "nintendo-switch-lite")
         blob = (ROOT / "static" / lite["model"][1:]).read_bytes()

@@ -17,6 +17,32 @@ from hardwarelab.catalog import seed_devices
 DETAILED = {"nintendo-switch-lite", "game-boy-advance", "game-boy-color"}
 
 
+def controller_surfaces(save):
+    """Periodic height fields in a 12 mm tile. Tangent-space maps survive GLB export."""
+    size = 384
+    y, x = np.indices((size, size))
+    def normal(name, height):
+        slopes = [(np.roll(height, 1, i) - np.roll(height, -1, i)) * .5 for i in [1, 0]]
+        v = np.stack([*slopes, np.ones_like(height)], axis=-1)
+        v /= np.linalg.norm(v, axis=-1, keepdims=True)
+        save(name, Image.fromarray(np.uint8(np.round(v * 127 + 128))))
+    # Fine, staggered dimples with rounded shoulders for textured grips.
+    u = (x + (y//24 % 2)*12) % 24 - 12
+    v = y % 24 - 12
+    normal("grip-stipple", 2.45 * np.exp(-((u*u+v*v) / 37)**1.62))
+    u = (x + (y//32 % 2)*16) % 32 - 16
+    v = y % 32 - 16
+    kind = (x//32 + (y//32)*3) % 4
+    rings = abs(np.hypot(u, v)-8)
+    square = abs(np.maximum(abs(u), abs(v))-7.2)
+    cross = np.hypot(abs(abs(u)-abs(v))*.707, np.maximum(0,(abs(u)+abs(v)-14)*.707))
+    tri = abs(np.maximum(v-6, abs(u)*.866-v*.5-5))
+    height = np.choose(kind, [rings, cross, square, tri])
+    normal("grip-symbols", 1.65*np.exp(-height**2/1.94))
+    weave = ((x+y) % 16-8)**2 + ((x-y) % 16-8)**2
+    normal("rubber-weave", 1.15*np.exp(-weave/23))
+
+
 def maps(folder, device):
     def save(name, pic):
         pic.save(folder / (name + ".png"), compress_level=5)
@@ -41,6 +67,8 @@ def maps(folder, device):
         return Image.fromarray(np.uint8(a.clip(0, 255)))
     save("grain", grain(247+2.6*noise))
     save("brush", grain(237+noise*2.7+rng.normal(0, 5, (384, 1))))
+    if device["profile"] == "pad":
+        controller_surfaces(save)
     if device["profile"] == "guitar":
         x, y = x / 384, y / 384
         waves = x*28+np.sin(y*math.tau)*.45+np.sin(2*math.tau*x)*1.3+np.sin(19*x+9*y)*.24

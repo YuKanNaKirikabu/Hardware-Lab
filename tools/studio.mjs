@@ -33,6 +33,8 @@ export function preview(mode,options={}){
   }
   const extent=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   const scale=Math.min(W*.923/extent.x,H*.938/extent.y);
+  const detailed=stack.some(b=>b.m.reliefTexture);
+  const surface=detailed?new Float32Array(N*3):null;
   for(const {ps,normals,uv,idx,m} of stack){
     for(let i=0;i<ps.length;i+=3){
       ps[i]=(ps[i]-center.x)*scale+W*.5;ps[i+1]=(center.y-ps[i+1])*scale+H*.5;
@@ -44,6 +46,21 @@ export function preview(mode,options={}){
       const area=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);
       if(area>=-1e-6)continue;
       const du=(by-cy)/area,dv=(cy-ay)/area;
+      // Triangle tangent frame in view space, including mirrored UV islands.
+      const relief=m.reliefTexture;
+      let tx,ty,tz,btx,bty,btz,valid=false;
+      if(relief){
+        const u1=uv[ib]-uv[ia],u2=uv[ic]-uv[ia],v1=uv[ib+1]-uv[ia+1],v2=uv[ic+1]-uv[ia+1];
+        const sign=Math.sign(u1*v2-u2*v1);
+        const z1=(ps[b+2]-ps[a+2])*scale,z2=(ps[c+2]-ps[a+2])*scale;
+        tx=(bx-ax)*v2-(cx-ax)*v1;ty=(ay-by)*v2-(ay-cy)*v1;tz=z1*v2-z2*v1;
+        btx=(cx-ax)*u1-(bx-ax)*u2;bty=(ay-cy)*u1-(ay-by)*u2;btz=z2*u1-z1*u2;
+        const tLen=Math.hypot(tx,ty,tz),bLen=Math.hypot(btx,bty,btz);
+        if(sign&&tLen>1e-7&&bLen>1e-7){
+          const a=sign*(m.normalScale??1)/(127*tLen),b=sign*(m.normalScale??1)/(127*bLen);
+          tx*=a;ty*=a;tz*=a;btx*=b;bty*=b;btz*=b;valid=true;
+        }
+      }
       const xmin=Math.max(0,Math.floor(Math.min(ax,bx,cx))),xmax=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
       const ymin=Math.max(0,Math.floor(Math.min(ay,by,cy))),ymax=Math.min(H-1,Math.ceil(Math.max(ay,by,cy)));
       for(let y=ymin;y<=ymax;y++){
@@ -60,6 +77,16 @@ export function preview(mode,options={}){
           const ci=(Math.floor((V-Math.floor(V))*h)*w+Math.floor((U-Math.floor(U))*w))*3;
           if(m.map==="legend"&&pixels[ci]<107)continue;
           depth[i]=z;
+          if(surface){
+            surface[3*i]=nx;surface[3*i+1]=ny;surface[3*i+2]=nz;
+            if(valid){
+              const j=3*(Math.floor((U-Math.floor(U))*relief.w)+Math.floor((V-Math.floor(V))*relief.h)*relief.w);
+              const s=relief.pixels[j]-128,t=relief.pixels[j+1]-128;
+              nx+=tx*s+btx*t;ny+=ty*s+bty*t;nz+=tz*s+btz*t;
+            }
+            const inv=1/Math.sqrt(Math.max(1e-8,nx*nx+ny*ny+nz*nz));
+            nx*=inv;ny*=inv;nz*=inv;
+          }
           const sun=Math.max(0,-nx*.54+ny*.56+nz*.63);
           const fill=Math.max(0,nx*.8+ny*.17+nz*.36);
           const bright=.21+.15*ny+.24*fill+.91*sun;
@@ -67,11 +94,12 @@ export function preview(mode,options={}){
           const highlight=Math.pow(Math.max(0,-.25*nx+.29*ny+.919*nz),10/(r*r+.055));
           const strip=Math.exp(-Math.pow((ny-.071*nx-.358)/(r*.195+.035),2));
           const reflection=.21+Math.abs(ny)*.38+Math.abs(nx)*.23+strip*.94+highlight*1.6;
-          const spec=(.023+fresnel*.14)*(strip+highlight*4+.24*fill)*(1-r*.72);
+          const spec=(.023+fresnel*.14)*(strip+highlight*4+.24*fill)*(1-r*.72)
+            +(m.coat||0)*(.038*strip+.19*highlight+.045*fresnel);
           const glare=Math.exp(-Math.pow((x+y*.52-W*.345)/W,2)/.019);
           const display=m.map==="display"||m.map==="touch",glass=display||m.name==="glass";
           const glareAmount=glass?(.013+.053*glare):0;
-          const intensity=display?1.06:bright*(1-metal)+reflection*metal;
+          const intensity=display?1.06:bright*(1-metal)+reflection*metal+(m.glow||0);
           rgba[4*i]=film(m.color.r*srgb[pixels[ci]]*intensity+spec+glareAmount*.84);
           rgba[4*i+1]=film(m.color.g*srgb[pixels[ci+1]]*intensity+spec+glareAmount);
           rgba[4*i+2]=film(m.color.b*srgb[pixels[ci+2]]*intensity+spec+glareAmount*1.15);
@@ -81,9 +109,29 @@ export function preview(mode,options={}){
     }
   }
   // Small-scale ambient occlusion and a soft contact shadow in view space.
+  const samples=[];
+  if(surface)for(let k=0;k<44;k++){
+    const a=2.39996323*k,r=2+38*((k+.5)/44)**1.5,dx=Math.round(Math.cos(a)*r),dy=Math.round(Math.sin(a)*r);
+    samples.push({dx,dy,delta:dy*W+dx,d2:dx*dx+dy*dy});
+  }
   for(let i=0;i<N;i++){
     if(depth[i]<-1e4)continue;
     let occlusion=0;
+    if(surface){
+      // Reject neighbours that lie on the same local tangent. A depth
+      // threshold alone incorrectly darkens sloped handles in broad bands.
+      const nx=surface[i*3],ny=surface[i*3+1],nz=surface[i*3+2];
+      for(const {dx,dy,delta,d2} of samples){
+        const dz=(depth[i+delta]-depth[i])*scale;
+        if(!Number.isFinite(dz)||Math.abs(dz)>72)continue;
+        const d=Math.sqrt(d2+dz*dz);
+        const facing=(nx*dx-ny*dy+nz*dz)/d;
+        if(facing>.052)occlusion+=(facing-.052)*(1-d/94)*.034;
+      }
+      const factor=Math.max(.42,1-occlusion);
+      for(let c=0;c<3;c++)rgba[4*i+c]*=factor;
+      continue;
+    }
     for(const r of [2,6,14,27]){
       for(const delta of [r,-r,r*W,-r*W,(W+1)*r,(1-W)*r,(W-1)*r,-(1+W)*r]){
         const dz=(depth[i+delta]-depth[i])*scale;

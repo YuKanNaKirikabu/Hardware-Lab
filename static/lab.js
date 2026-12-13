@@ -1,13 +1,13 @@
 import {$,$$,ctx,esc,icon,api,cat,option,modal,tile,toast,modesLink,isFav} from "./common.js";
 
 import {modelKind} from "./practice.js";
-import {currentFinish,finishPicker} from "./finishes.js";
+import {currentFinish,finishPicker,controllerKind} from "./finishes.js";
 
 const tabs={overview:["book","Обзор"],viewer:["cube","3D-лаборатория"],circuit:["chip","Схема"],steps:["layers","Разборка и сборка"],faults:["tools","Диагностика"],care:["book","Уход"],quiz:["quiz","Тест"]};
 const views={outside:"Внешний вид",inside:"Изнутри",exploded:"Разнесённый вид",connections:"Соединения",faults:"Неисправности"};
 const titleOf=(d,id)=>d.parts.find(p=>p.id===id)?.name||id;
 export function openLab(main,d,requested,params){
- const kind=modelKind(d),precise=!!kind,gb=kind==="agb"||kind==="cgb";
+ const kind=modelKind(d),finishKind=kind||controllerKind(d),precise=!!kind,gb=kind==="agb"||kind==="cgb";
  const tab=Object.hasOwn(tabs,requested)?requested:"overview";const category=cat(d.category);
  let view=null,alive=true,auto=null,player=null,audioContext=null,chosen="",hidden=new Set(),mode=tab==="faults"?"faults":"outside",amount=0,conn="",faultIndex=0,phase=0,qindex=0,answers={},score=null;
  let solo="",search="";
@@ -113,7 +113,7 @@ export function openLab(main,d,requested,params){
   const removed=tab==="steps"?(assembling?steps.slice(completed+1):steps.slice(0,completed)).flatMap(group):[];
   const staged=tab==="steps"&&assembling&&steps[completed]?group(steps[completed]):[];
   view?.state({chosen,hidden,solo,mode:precise&&tab==="steps"?"steps":mode,amount,removed,staged,fault:mode==="faults"?d.faults[faultIndex]?.part:"",conn});
-  if(precise||d.colors.length)view?.color(color)
+  if(finishKind||d.colors.length)view?.color(color)
  }
  function syncToolbar(){
   const sel=$("#vmode");if(sel)sel.value=mode;
@@ -253,8 +253,8 @@ export function openLab(main,d,requested,params){
  function extras(){
   const box=$("#extras");
   if(!box)return;
-  if(precise&&tab!=="overview"){
-   finishPicker(box,hex=>{color=hex;view?.color(hex)},kind);
+  if(finishKind&&tab!=="overview"){
+   finishPicker(box,hex=>{color=hex;view?.color(hex)},finishKind);
    return;
   }
   if(!d.colors.length&&!d.audio.length)return;
@@ -270,7 +270,7 @@ export function openLab(main,d,requested,params){
   if($("#sample",box)){$("#sample").onchange=e=>{audioIndex=Number(e.target.value);view?.animate(d.profile==="guitar"?"selector":d.profile==="switch"?"stem":"caps");playAudio()};$("#listen").onclick=playAudio}
   if($("#vol",box)){$("#vol").oninput=e=>{volume=e.target.value/100;if(player)player.volume=volume};$("#tone").oninput=e=>{tone=e.target.value/100;if(player?.labFilter)player.labFilter.frequency.value=400+tone*10500}}
  }
- top();if(precise)color=currentFinish(kind);else if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
+ top();if(finishKind)color=currentFinish(finishKind);else if(d.colors.some(c=>c.hex===sessionStorage.getItem("color-"+d.slug)))color=sessionStorage.getItem("color-"+d.slug);
  const body=$("#lab-body");
  function exercise(module){
   let dispose;

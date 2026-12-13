@@ -1,23 +1,12 @@
-import {T,shape,opts,mat,add,separate,moving,assembly,resin,black,white,rubber,graphite,scarlet,
- blue,shadow,steel,silver,dark,PI,sides,box,rect,disk,torus,bar,pill,text,labelBack,
- button,stick,dpad,holes,screw,extrude,outline,poly,electronics,battery,turn,wire,V} from "./core.mjs";
+import {T,shape,mat,add,moving,assembly,black,white,rubber,graphite,scarlet,
+ shadow,steel,silver,dark,PI,TAU,sides,box,rect,disk,torus,bar,pill,text,
+ button,dpad,extrude,outline,poly,turn,V} from "./core.mjs";
 import {curves,loft} from "./surfaces.mjs";
-const shell=separate("shell",-65),buttons=separate("buttons",66),sticks=separate("sticks",38),
- triggers=separate("triggers",15,0,24),power=separate("power",-43),board=separate("board",-8),
- haptics=separate("haptics",-24,0,-12);
-const old=["ds1","ds2","ds3"].includes(shape),ps=old||["ds4","sense","edge"].includes(shape);
-const ds4=shape==="ds4",sense=ps&&!ds4&&!old,edge=shape==="edge",duke=shape==="duke",
- classic=shape==="x360",series=shape==="series",wired=duke||shape==="ds1"||shape==="ds2";
-const grey=resin("cool grey","#989aa0"),china=resin("ceramic","#e8e9ed",.29),
- lacquer=mat("black lacquer","#14171c",.15,.12),pearl=mat("pearl ABS","#cfd2da",.2,.18,"grain"),
- cyan=mat("blue LED","#3592ff",.17,.23),lime=mat("green LED","#9cdb32",.2);
-const body=shape==="ds1"?grey:sense?white:classic?china:shape==="ds2"?resin("charcoal","#282933"):
- shape==="ds3"?resin("smoked","#1e1e23",.26):ds4?graphite:duke?resin("dusk","#292e32"):black;
-const trim=sense?black:classic?grey:shape==="ds1"?graphite:rubber;
-const centerY=old?13:duke?8:16,span=old?49:duke?52:54;
-const stickX=old?22.5:duke?31:classic?26:ps?23:27,stickY=old?-10:ps?-11:-7.9;
-const faceZ=old?13:15;
-opts.camera=[.17,.41,1];opts.roll=-.10;
+import {at,circle,join,skin,sample,inset,normalAt} from "./skin.mjs";
+import {old,ds4,sense,edge,ps,duke,classic,series,shell,buttons,sticks,
+ grey,china,lacquer,polished,cyan,lime,led,carbon,onyx,body,trim,finish,
+ span,centerY,stickX,stickY,faceKey,stickAt,face,bore,mould,mount,lineOn} from "./pad-shell.mjs";
+import {hardware} from "./pad-hardware.mjs";
 
 // Average adjacent bevel normals, keeping the large planar faces planar.
 function clamshell(o,m,q,z,depth,bevel){
@@ -42,73 +31,127 @@ if(old){
   turn(shell,body,s*stickX,stickY,0,[[0,-17],[13,-16],[16,-11],[16,10],[15,12],[13,13],[0,13]],52);
   torus(shell,trim,s*span,centerY,13.03,20.36,.34);
  }
-}else{
- // A continuous clamshell with separate upper and lower fillets and a recessed seam.
- const contour=duke?curves([0,41],[50,41,58,33,65,13],[72,-9,80,-42,66,-47],[53,-54,45,-28,31,-22],[20,-20,-20,-20,-31,-22],[-45,-28,-53,-54,-66,-47],[-80,-42,-72,-9,-65,13],[-58,33,-50,41,0,41]):
- ps?curves([0,35],[35,35,51,43,61,28],[69,18,78,-42,69,-47],[57,-56,46,-26,34,-23],[20,-20,-20,-20,-34,-23],[-46,-26,-57,-56,-69,-47],[-78,-42,-69,18,-61,28],[-51,43,-35,35,0,35]):
- curves([0,35],[28,35,49,43,57,30],[68,14,79,-39,65,-46],[56,-52,45,-27,34,-21],[21,-16,-21,-16,-34,-21],[-45,-27,-56,-52,-65,-46],[-79,-39,-68,14,-57,30],[-49,43,-28,35,0,35]);
- clamshell(shell,sense?white:trim,contour,-12.5,21,8.35);
- extrude(shell,shadow,contour,-1.7,1.05,.21,18);
- clamshell(shell,body,contour,6.6,16.8,7.88);
- for(const s of sides){
-  loft(shell,sense?white:trim,[[-55,65,-6,.05,.05],[-53,65,-6,8,9],[-46,64,-7,13,16],[-26,59,-7,16.9,21],
-   [-6,54,-7,19,21],[14,50,-7,19,19],[28,49,-6,15,14],[35,48,-6,0,0]].map(([y,x,...a])=>[y,s*x,...a]),.86);
- }
- if(sense){
-  const center=curves([0,33],[31,33],[30,14,29,5,32,1],[43,-8,44,-27,60,-45],[44,-35,35,-23,27,-23],
-    [0,-19,-27,-23],[-35,-23,-44,-35,-60,-45],[-44,-27,-43,-8,-32,1],[-29,5,-30,14,-31,33]);
-  extrude(shell,edge?lacquer:black,center,14.4,2.4,.74,12);
-  for(const s of sides)wire(shell,cyan,[[31*s,33,16],[30*s,21,16.01],[27*s,10,16.01],[22*s,8,16]],.69);
- }
- if(!ps&&!duke){
-  const cap=curves([-44,32],[-27,30,-21,23,-14,18],[-7,12,7,12,14,18],[21,23,27,30,44,32],[30,37,-30,37,-44,32]);
-  if(!series)extrude(shell,classic?white:lacquer,cap,14.8,1.26,.38,12);
- }
 }
+for(const s of sides)bore(...stickAt(s),11.37,8,true);
+for(let i=0;i<4;i++)bore(...faceKey(i),ps?5.33:5.15);
+if(!ps)bore(-stickX,stickY,series?14.1:13.33);
+if(!old)mould();
+
+if(!ps&&!duke&&!series){
+ const top=classic?34.41:39.09;
+ const cap=curves([-44,top-5],[-27,top-7,-21,23,-14,18],[-7,12,7,12,14,18],
+ [21,23,27,top-7,44,top-5],[31,top+2.67,15,top,0,top],[-15,top,-31,top+2.67,-44,top-5]);
+ const loop=sample(cap,.92),height=(x,y)=>face(x,y)+.41;
+ skin(shell,classic?china:lacquer,loop,height,{pitch:1.2});
+ join(shell,shadow,[at(loop,face),at(loop,height)]);
+}
+
+// The pivot is below the dust dome. The bezel stays with the socket when
+// the rubber cap, shaft and dome tilt together.
+const thumb=finish("rubber / thumb centre",classic?"#8b8b86":"#25262a",.64,{normalMap:"rubber-weave",normalScale:.62});
+const band=finish("rubber / knurled rim",classic?"#92938f":"#1c1d20",.69,{normalMap:"grip-stipple",normalScale:.85});
 for(const s of sides){
- const x=s*(s<0&&!ps?span:stickX),y=s<0&&!ps?centerY:stickY,z=faceZ+(sense?.74:0);
- const m=moving(sticks,s<0?"left":"right",[x,y,z],{rotation:[1,0,0,s*.34]});
- const R=old||duke?9.8:8.77;
- disk(sticks,trim,x,y,z,13.12,1.53);
- torus(sticks,edge?cyan:classic?silver:graphite,x,y,z+.78,R*1.35,.67);
- stick(m,x,y,z+.77,R,classic?steel:black,classic?grey:rubber,!old);
- if(old||duke&&s>0)turn(m,rubber,x,y,z+.77,[[0,R],[R*.99,R*1.26],[R*.89,R*1.41],[R*.57,R*1.51],[0,R*1.56]],48);
- if(classic)for(let k=0;k<4;k++)disk(m,grey,x+6.48*Math.cos(k*PI/2),y+6.48*Math.sin(k*PI/2),z+13.34,.71,.4);
+ const [x,y]=stickAt(s),z=face(x,y);
+ const m=moving(sticks,s<0?"left":"right",[x,y,z-3.5],{rotation:[1,0,0,s*.34]});
+ // A conical socket transitions between the curved housing and the level stick.
+ if(!old){
+  const ring=(r,k)=>at(circle(x,y,r,64),(a,b)=>face(a,b)+k);
+  join(sticks,edge?lacquer:classic?steel:carbon,[
+   ring(13.45,-.22),ring(13.17,.23),ring(12.88,.57),ring(12.11,.96),
+   ring(11.53,.99),ring(11.21,.88),ring(11.02,.58),ring(10.73,-.92)]);
+  const ledge=ring(12.14,1.02);
+  join(sticks,edge?cyan:dark,[ring(12.56,.84),ledge]);
+ }else disk(sticks,trim,x,y,z,13.12,1.53);
+ mount(m,x,y,o=>{
+  const r=old||duke?9.38:ps?8.76:8.33;
+  turn(o,old?graphite:onyx,0,0,0,[[0,-6],[11.3,-6],[11.3,-1.92],[10.23,.25],[9.1,1.58],[7.38,2.77],[5.01,3.8],[3.58,4.27],[3.48,9.3],[0,9.3]],56);
+  torus(o,black,0,0,5.25,3.49,.18);
+  if(old||duke&&s>0){
+   turn(o,thumb,0,0,0,[[0,7.36],[r*.75,7.98],[r*.94,8.85],[r,9.56],[r,11.02],[r*.93,12.11],[r*.65,13.34],[r*.32,14.01],[0,14.24]],56,p=>[p.x/12,p.y/12]);
+   return;
+  }
+  turn(o,band,0,0,0,[[0,7.7],[r*.73,7.84],[r*.9,8.6],[r,9.36],[r,11.37],[r*.955,12.12],[r*.86,12.52],[r*.75,12.5],[r*.69,12.28],[r*.62,11.58],[0,11.1]],64,(p,n,i,uv)=>[uv.getX(i)*4,p.z/12]);
+  turn(o,thumb,0,0,0,[[0,11.22],[r*.63,11.39],[r*.635,11.71],[r*.58,11.86],[r*.34,ps?12.15:11.42],[0,ps?12.33:11.28]],56,p=>[p.x/12,p.y/12]);
+  if(!ps&&!classic)for(let i=0;i<64;i++){
+   const a=i*TAU/64;
+   box(o,band,r*Math.cos(a),r*Math.sin(a),10.53,.29,.26,2.05,[0,0,a]);
+  }
+  if(classic)for(let k=0;k<4;k++)disk(o,grey,6.83*Math.cos(k*PI/2),6.83*Math.sin(k*PI/2),12.54,.74,.34);
+ },face);
  if(edge){
-  rect(sticks,black,x,y-15,16,11,5.3,3.8,2,.75);
-  text(sticks,"Fn",x,y-15,17.96,2);
+  const u=x+s*1.6;
+  rect(sticks,black,u,-25.1,10.36,12,10.24,6.7,3.4,1.22,6);
+  rect(sticks,dark,u,-27.38,13.8,10.64,4.79,1.24,2.1,.38);
+  text(sticks,"Fn",u,-27.38,14.52,2.13);
  }
 }
+
+const keyResin=finish("smoked key resin","#303238",.31,{coat:.24,coatRoughness:.29});
+const letterInk=finish("symbols / smoke","#656978",.28);
 if(ps){
- disk(buttons,shadow,-span,centerY,faceZ+.09,14.42,.34,"z",56);
- disk(buttons,body,-span,centerY,faceZ+.27,13.8,.24,"z",56);
- for(let i=0;i<4;i++)assembly(buttons,o=>{
-   const arrow=poly([[-3.4,12.5],[-3.4,6],[0,3.15],[3.4,6],[3.4,12.5]]);
-   extrude(o,shadow,arrow,.3,.88,.4);
-   extrude(o,sense?edge?lacquer:pearl:graphite,arrow,1.56,3.5,.38);
-   bar(o,steel,-1.7,9,0,10.6,3.36,.55);bar(o,steel,1.7,9,0,10.6,3.36,.55);
- },[0,0,0],[0,0,i*PI/2],[-span,centerY,faceZ+.4]);
+ const x=-span,y=centerY;
+ if(old){
+  disk(buttons,shadow,x,y,13.09,14.42,.34,"z",56);
+  disk(buttons,body,x,y,13.27,13.8,.24,"z",56);
+ }
+ for(let i=0;i<4;i++){
+  const a=i*PI/2,X=x-8.6*Math.sin(a),Y=y+8.6*Math.cos(a);
+  mount(buttons,X,Y,t=>assembly(t,o=>{
+   const arrow=curves([0,-6],[-4.37,-2.14],[-4.37,3.49],[-4.37,5.38,-2.77,5.9],
+      [-1,6.34,1,6.34,2.77,5.9],[4.37,5.38,4.37,3.49],[4.37,-2.14]);
+   extrude(o,shadow,arrow,-.38,1.91,.73,7);
+   extrude(o,sense?edge?lacquer:polished:graphite,arrow,1.49,3.72,.38,8);
+   const paint=edge?silver:letterInk;
+   bar(o,paint,-1.98,.02,0,1.91,3.41,.63);bar(o,paint,1.98,.02,0,1.91,3.41,.63);
+  },[0,0,0],[0,0,a]),face,old?.43:0);
+ }
 }else if(series){
- const o=buttons,x=-stickX,y=stickY;
- disk(o,shadow,x,y,15.2,15,.8,"z",48);
- turn(o,dark,x,y,15,[[0,0],[13.88,0],[13.87,4],[12,4],[5,1.8],[0,1.8]],8);
- for(let i=0;i<4;i++)assembly(o,t=>{
-  box(t,graphite,0,8.38,3.3,8.53,10.56,1.89,[.19,0,0]);
- },[0,0,0],[0,0,i*PI/2],[x,y,15]);
-}else dpad(buttons,-stickX,stickY,faceZ,12.5,classic?grey:graphite);
-const colors=["#ff776e","#7de6bc","#f299cd","#8abfff"];
+ const x=-stickX,y=stickY;
+ mount(buttons,x,y,o=>{
+  disk(o,shadow,0,0,-1.67,14.12,2.53,"z",48);
+
+  // Radiused octagonal dish and four raised facets on the hybrid D-pad.
+  const bowl=poly(Array.from({length:8},(_,j)=>{
+   const a=PI*(j+.5)/4;return [13.37*Math.cos(a),13.37*Math.sin(a)];
+  }));
+  const rim=sample(bowl,1.09);
+  const surface=(a,b)=>1.53+.0119*(a*a+b*b);
+  join(o,dark,[at(rim,()=>-4),at(rim,surface)]);
+  skin(o,dark,rim,surface,{pitch:1.04});
+  for(let i=0;i<4;i++)assembly(o,t=>{
+   const arm=sample(curves([-4.15,4.15],[-4.15,11.21],[-4.15,12.33,-3,12.33],
+     [3,12.33],[4.15,12.33,4.15,11.21],[4.15,4.15]),.42);
+   const inner=inset(arm,.29),slope=(a,b)=>2.23+(b-4.15)*.264;
+   join(t,carbon,[at(arm,()=>.28),at(arm,(a,b)=>slope(a,b)-.32),at(inner,slope)]);
+   skin(t,carbon,inner,slope,{pitch:.87});
+  },[0,0,0],[0,0,i*PI/2]);
+  rect(o,carbon,0,0,1.15,8.36,8.36,2.16,.41,.19);
+ });
+}else mount(buttons,-stickX,stickY,o=>{
+ disk(o,shadow,0,0,-1.07,13.56,2.26);
+ dpad(o,0,0,0,11.36,classic?grey:graphite);
+});
+const colors=["#ff685f","#61ceb4","#f68ebe","#87bbff"];
 for(let i=0;i<4;i++){
- const a=i*PI/2+(duke?.25:0),x=span+Math.cos(a)*(ps?12.4:11.2),y=centerY+Math.sin(a)*(ps?12.4:10.45);
- const m=i===3?moving(buttons,"press",[x,y,faceZ],2.42):buttons,z=faceZ+3.46;
- const col=ps?sense?edge?"#dfdfdf":"#70757d":colors[i]:["#f14842","#f8cf3e","#59a8ff","#71d45e"][i];
- const keyColor=ps?sense?edge?lacquer:pearl:graphite:classic||duke?resin("jewel "+i,col,.16):lacquer;
- button(m,keyColor,x,y,faceZ,ps?5.04:5.17,3.4,ps?"":"BYXA"[i],classic||duke?"#20232c":col);
- if(!ps)continue;
- const paint=mat("legend symbol "+i,col,.3);
- if(i===0)torus(m,paint,x,y,z,2.89,.38);
- if(i===1)for(const [p,q,r,t] of [[-3.1,-2,0,3],[0,3,3.1,-2],[-3.2,-2,3.2,-2]])bar(m,paint,x+p,y+q,x+r,y+t,z,.73);
- if(i===2)for(const s of sides){box(m,paint,x+s*2.52,y,z,.74,5.68,.17);box(m,paint,x,y+s*2.52,z,5.68,.74,.17)}
- if(i===3)for(const s of sides)bar(m,paint,x-2.45,y+s*2.45,x+2.45,y-s*2.45,z,.79);
+ const [x,y]=faceKey(i),n=normalAt(face,x,y);
+ const m=i===3?moving(buttons,"press",[x,y,face(x,y)],{travel:n.map(k=>-2.37*k)}):buttons;
+ const col=ps?sense?edge?"#dfdfdf":"#666974":colors[i]:["#f14842","#f8cf3e","#59a8ff","#71d45e"][i];
+ const key=ps?sense?edge?lacquer:polished:keyResin:classic||duke?finish("jewel "+i,col,.18,{coat:.86}):lacquer;
+ mount(m,x,y,o=>{
+  const r=ps?4.94:4.79,z=3.63;
+  if(old)disk(o,shadow,0,0,.03,5.37,.34);
+  turn(o,key,0,0,0,[[0,-4],[r,-4],[r,2.5],[r-.09,2.95],[r-.31,3.28],[r-.68,3.5],[r-1.11,3.59],[0,3.59]],56);
+  if(sense&&!edge)torus(o,china,0,0,3.45,r-.65,.117,undefined,52);
+  if(!ps){
+   text(o,"BYXA"[i],0,0,z,4.59,classic||duke?"#20232c":col,0,5.94);
+   return;
+  }
+  const paint=mat("legend symbol "+i,col,.3);
+  if(i===0)torus(o,paint,0,0,z,2.78,.321);
+  if(i===1)for(const [p,q,r,t] of [[-3.1,-2,0,3],[0,3,3.1,-2],[-3.2,-2,3.2,-2]])bar(o,paint,p,q,r,t,z,.62);
+  if(i===2)for(const s of sides){box(o,paint,s*2.52,0,z,.62,5.68,.083);box(o,paint,0,s*2.52,z,5.68,.62,.083)}
+  if(i===3)for(const s of sides)bar(o,paint,-2.28,s*2.28,2.28,-s*2.28,z,.71);
+ });
 }
 if(old){
  text(shell,"SONY",0,26,13,4.92,shape==="ds1"?"#444449":"#dadad6");
@@ -123,66 +166,112 @@ if(old){
   pill(buttons,scarlet,0,-.8,13,5.86,1.68,.78);
  }
 }else if(ps){
- const touch=ds4?black:edge?graphite:china;
- const panel=curves([-29,34],[-29,26,-27,13,-24,11],[-20,8,-12,8,0,8],[12,8,20,8,24,11],[27,13,29,26,29,34],[15,36,-15,36,-29,34]);
- extrude(buttons,ds4?shadow:cyan,panel,16.09,1.23,.54,8);
- extrude(buttons,touch,panel,17.09,1.5,.51,8);
- if(ds4)for(let y=0;y<8;y++)for(let x=0;x<17;x++)disk(buttons,graphite,(x-8)*2.77,12+y*2.7,17.86,.27,.078,"z",6);
+ // Laminated touch surface, translucent side guides and narrow player light.
+ const path=ds4?curves([-29,35.6],[-29,26,-27,13,-24,11],[-20,8,-12,8,0,8],
+ [12,8,20,8,24,11],[27,13,29,26,29,35.6],[15,37,-15,37,-29,35.6]):
+ curves([-31.37,38.94],[-30.62,31.16,-28.76,16.85,-25.71,11.31],
+ [-24.11,8.94,-19,8.18,0,8.18],[19,8.18,24.11,8.94,25.71,11.31],
+ [28.76,16.85,30.62,31.16,31.37,38.94],[22,40.31,-22,40.31,-31.37,38.94]);
+ const rim=sample(path,.77),keytop=inset(rim,.52);
+ const h=(x,y)=>19.69-.00141*x*x-.0034*(y-12)**2;
+ const touch=ds4?finish("touch pad / black","#24252a",.51,{normalMap:"grip-stipple",normalScale:.35}):
+  edge?finish("touch pad / Edge","#24252a",.49,{normalMap:"grip-symbols",normalScale:.37}):finish("touch pad / ice","#e1e2e7",.45);
+ const skirt=inset(rim,1.56);
+ join(buttons,shadow,[at(skirt,()=>2.8),at(rim,()=>8.2),at(rim,(x,y)=>h(x,y)-.86)]);
+ skin(buttons,shadow,skirt,()=>2.8,{back:true,pitch:2.41});
+ join(buttons,touch,[at(rim,(x,y)=>h(x,y)-.86),at(inset(rim,.12),(x,y)=>h(x,y)-.23),at(keytop,h)]);
+ skin(buttons,touch,keytop,h,{pitch:1.04});
+ if(ds4)lineOn(buttons,cyan,[[-21,33.24],[0,33.24],[21,33.24]],h,.32);
  for(const s of sides){
-  pill(buttons,shadow,s*35,24,15.12,9.3,4.7,.73,-1.57+s*.21);
-  pill(buttons,sense?china:graphite,s*35,24,15.8,8.52,4.1,1.61,-1.57+s*.21);
-  if(ds4)text(buttons,s<0?"SHARE":"OPTIONS",s*35,31,15.04,1.37);
-  else for(let j=0;j<3;j++)bar(buttons,steel,35*s-2,30+j,35*s+2,30+j,15.1,.38);
+  const x=s*35.74,y=24.56;
+  if(sense)lineOn(buttons,cyan,[[31.79*s,37.66],[30.94*s,29],[29.24*s,19.1],[26.24*s,11.78],[24.13*s,9.23],[20.86*s,8.06]],h,.6,-.87);
+  mount(buttons,x,y,o=>{
+   pill(o,shadow,0,0,.01,9.05,4.59,1.08,-1.57+s*.21);
+   pill(o,sense?china:graphite,0,0,.91,8.21,3.8,2.1,-1.57+s*.21);
+   if(ds4)text(o,s<0?"SHARE":"OPTIONS",0,6.52,.04,1.54);
+   else for(let j=0;j<3;j++){
+    if(s>0)bar(o,letterInk,-1.69,5.9+j,1.69,5.9+j,.04,.47);
+    else bar(o,letterInk,(j-1)*1.13,5.78,(j-1)*1.94,7.88,.18,.52);
+   }
+  });
  }
- const z=sense?15.7:15;
- holes(buttons,0,3.8,z+.08,9,3,1.71,.56,ds4?shadow:steel);
- button(buttons,lacquer,0,-6.8,z,5,1.31,"PS");
- if(sense)pill(buttons,steel,0,-15,z+.62,8,2.53,1.34);
+ for(let row=0;row<4;row++){
+  const n=ds4?9:10-row;
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)*.5)*1.86,y=5.41-row*1.72;
+   mount(buttons,x,y,o=>{
+    disk(o,ds4?shadow:carbon,0,0,.05,.69,.14,"z",14);
+    disk(o,shadow,0,0,.129,.56,.05,"z",14);
+   },face);
+  }
+ }
+ if(sense)pill(buttons,led,0,7.38,face(0,7.38)+.08,4.7,.76,.44);
+ mount(buttons,0,-6.96,o=>{
+  if(ds4)button(o,lacquer,0,0,0,5.67,1.74);
+  const mark=ds4?white:finish("metallic print","#95969d",.33),z=ds4?1.82:1.38;
+  const logo=[
+   curves([-1.75,4.37],[1.44,3.49,3.3,3.34,3.25,.78],[3.22,-1.02,2.18,-1.49,1.09,-1.05],
+    [1.09,1.47],[1.09,2.18,.29,2.32,.29,1.48],[.29,-4.11],[-1.75,-3.44]),
+   curves([.86,-2.14],[2.65,-1.38,4.49,-1.34,5.21,-1.85],[6.68,-2.7,3.52,-3.24,.86,-4.09],
+    [.86,-3.26],[1.86,-2.95,4.09,-2.32,3.34,-2.11],[2.83,-1.95,1.71,-2.33,.86,-2.72]),
+   curves([-2.23,-.81],[-3.72,-1.4,-5.75,-1.84,-5.41,-2.49],[-4.86,-3.27,-3.37,-3.32,-2.23,-3.13],
+    [-2.23,-2.49],[-3.82,-2.56,-4.05,-2.2,-2.23,-1.77])];
+  for(const a of logo){
+   if(sense)extrude(o,lacquer,a,.54,1.56,.19,7);
+   extrude(o,mark,a,z,.137,.037,7);
+  }
+ },face);
+ if(sense)mount(buttons,0,-15.08,o=>{
+  pill(o,shadow,0,0,.21,10.52,3.3,.73);
+  pill(o,carbon,0,0,.65,9.84,2.72,.87);
+  pill(o,steel,0,0,1.14,4.32,.46,.13);
+  bar(o,steel,-1.17,-2.08,1.16,-4.03,.22,.29);
+  pill(o,steel,0,-2.79,.16,1.57,.79,.23,PI/2);
+ },face);
 }else if(duke){
- disk(buttons,steel,0,19,15.6,20.27,1.6,"z",72);
- disk(buttons,lacquer,0,19,16.34,19.1,1.4,"z",72);
- text(buttons,"X",0,22,17.12,18,"#98e031");
- text(buttons,"XBOX",0,10,17.12,3);
- for(const s of sides){button(buttons,s<0?white:black,41+s*6,33,15,4,2);pill(buttons,graphite,s*7,-11,16,9,5,3)}
-}else{
- button(buttons,classic?silver:lacquer,0,classic?16:25,15.7,classic?8.78:6.48,2.63,"X",classic?"#71c629":"#fafafa");
- if(classic)torus(buttons,lime,0,16,18.3,7.61,.58);
- for(const s of sides)button(buttons,classic?grey:graphite,16*s,11,15,4.07,1.46,s<0?"<>":"=");
- if(series)pill(buttons,graphite,0,0,15.64,9,5.26,1.74);
-}
-for(const s of sides){
- const x=s*(old?47:48),y=old?36:40;
- const m=moving(triggers,s<0?"left":"right",[x,y,-11],{rotation:[1,0,0,-.36]});
- rect(triggers,trim,x,y,-4,old?22:29,13,23,5,3.8);
- rect(triggers,classic?white:black,x,y+5,3,old?20:25,9,12,4,3.19);
- rect(m,edge?steel:classic?white:graphite,x,y+4,-13,old?20:23,14,18,5,4.1);
- assembly(m,o=>text(o,s<0?ps?"L2":"LT":ps?"R2":"RT",0,0,0,3),[0,0,0],[-PI/2,0,0],[x,y+11.06,-13]);
- if(edge)rect(triggers,silver,33*s,-9,-24,7,23,4,3,1);
- if(!ps&&!duke){
-  wire(shell,trim,[[s*60,-43,12.95],[s*55,-27,15.1],[s*51,-14,15.16],[s*51,-5,15.1]],.26);
-  for(let i=0;i<5;i++)for(let j=0;j<10;j++)
-   disk(shell,trim,(56+i*1.67+j*.35)*s,-13-j*1.85,15.02,.37,.075,"z",7);
+ mount(buttons,0,17,o=>{
+  disk(o,steel,0,0,.31,19.88,2.42,"z",72);
+  disk(o,lacquer,0,0,1.36,19.1,1.4,"z",72);
+  const enamel=finish("medallion / green","#92cb3b",.26,{coat:.7});
+  for(const s of sides)extrude(o,enamel,curves([0,5.46],[s*3,8.23,s*8,12.59,s*13.68,13.63],
+   [s*10.67,13.19,s*5.82,8.11,s*3.58,4.47],[s*8.46,1.58,s*11.06,-2.16,s*10.4,-5.1],
+   [s*8.51,-2.39,s*4.04,.17,0,1.74]),2.16,.19,.04,9);
+  text(o,"XBOX",0,-9,2.12,3.43,"#a0d44e");
+ });
+ for(const s of sides){
+  mount(buttons,41+s*6,32,o=>button(o,s<0?white:black,0,0,0,4,2));
+  mount(buttons,s*7,-11,o=>{
+   pill(o,graphite,0,0,.71,9,5,3);
+   text(o,s<0?"BACK":"START",0,0,2.27,1.12);
+  });
  }
- disk(haptics,silver,s*53,-12,-6,9,22,"y");
- disk(haptics,dark,s*53,-25,-6,6,6,"y");
- for(const a of [-30,18])screw(shell,s*(a<0?61:49),a,-(old?27:28.2),1.53,true,dark);
-}
-electronics(board,0,12,-2,110,40);
-if(wired){
- wire(power,rubber,[[0,31,-1],[0,49,-2],[7,62,-4],[23,68,-7],[39,67,-9],[54,67,-13]],2.12);
- rect(power,rubber,63,67,-13,20,duke?10:17,10,3,.94);
- rect(power,duke?silver:graphite,76,67,-13,9,duke?8:15,6,1,.48);
- for(let i=0;i<5;i++)box(power,black,57+i*2,67,-7.94,.8,duke?6:11,.34);
- for(let i=0;i<6;i++)disk(power,graphite,0,33+2.42*i,-1,3.45-.08*i,1.8,"y");
- disk(power,rubber,0,37,-1,3,22,"y");
-}else if(!ps){
- rect(power,shadow,0,10,-22,62,43,9,5,3);
- rect(power,body,0,10,-25,61,42,classic?17:6,5,2);
- for(let i=0;i<4;i++)box(power,trim,0,22+i*1.52,classic?-33.52:-28.05,15,.53,.27);
 }else{
- battery(power,0,9,-11,46,26);
- assembly(power,o=>{
-   rect(o,steel,0,0,0,10,4,2,1.6,.41);rect(o,shadow,0,0,1.15,8.4,2.84,.6,1.18);box(o,steel,0,0,1.46,6,.52,.15);
- },[0,0,0],[-PI/2,0,0],[0,old?32:42,-2]);
- labelBack(shell,"WIRELESS  CONTROLLER",0,10,old?-13.72:-23.11,1.93,"#96999c",39);
+ mount(buttons,0,classic?14:26,o=>{
+  const r=classic?8.15:6.37,coat=classic?silver:lacquer;
+  button(o,coat,0,0,.38,r,2.12);
+  if(classic)torus(o,lime,0,0,2.34,7.34,.53);
+  disk(o,classic?lime:led,0,0,2.52,4.86,.12);
+  for(const s of sides)extrude(o,coat,curves([0,.31],[s*1.28,1.42,s*3.07,3.55,s*3.66,3.31],
+   [s*2.96,2.9,s*1.35,1.06,s*1.11,.36],[s*2.15,-1.02,s*3.87,-2.73,s*3.15,-3.82],
+   [s*2.68,-2.81,s*1.56,-1.38,0,-.96]),2.64,.11);
+ },face,.31);
+ for(const s of sides)mount(buttons,s*15.25,10.67,o=>{
+  button(o,classic?grey:graphite,0,0,.13,4.03,1.43);
+  if(s>0)for(let i=-1;i<=1;i++)box(o,white,0,i*1.39,1.62,3.88,.41,.13);
+  else for(let i=-1;i<=1;i+=2){
+   const x=i*.72,y=-i*.64;
+   box(o,white,x,y,1.61,2.91,2.34,.071);box(o,graphite,x,y,1.67,2.19,1.67,.074);
+  }
+ });
+ if(series)mount(buttons,0,-.71,o=>{
+  pill(o,shadow,0,0,.08,9.51,5.96,1.01);
+  pill(o,graphite,0,0,.99,8.89,5.51,1.72);
+  bar(o,white,0,-.11,0,1.74,1.88,.39);
+  for(const s of sides){
+   bar(o,white,0,1.76,s*.95,.94,1.88,.35);
+   box(o,white,s*1.89,-.48,1.89,.39,1.93,.11);
+  }
+  box(o,white,0,-1.41,1.89,4.04,.39,.11);
+ });
 }
+hardware();

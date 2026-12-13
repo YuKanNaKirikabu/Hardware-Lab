@@ -4,7 +4,7 @@ import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 import {modelKind} from "./practice.js";
-import {paintShell} from "./finishes.js";
+import {paintShell,controllerPaint} from "./finishes.js";
 import {addSockets} from "./sockets.js";
 import {socketPractice} from "./socket-practice.js";
 
@@ -387,7 +387,7 @@ export async function makeViewer(host,d,onPick,onStatus){
     n.castShadow=n.receiveShadow=true;
     const clone=m=>{const mat=m.clone();
      if(mat.map)mat.map.anisotropy=4;
-     mats.push({id,mat,glow:mat.emissive?.clone(),intensity:mat.emissiveIntensity,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
+     mats.push({id,mat,paint:controllerPaint(d,id,mat),glow:mat.emissive?.clone(),intensity:mat.emissiveIntensity,body:(id==="body"&&(m.name.toLowerCase()===d.color.toLowerCase()||!m.name))});return mat};
     n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material)
   });
   product=model.children.some(n=>n.userData.assembly==="catalog");
@@ -450,6 +450,7 @@ export async function makeViewer(host,d,onPick,onStatus){
  color(hex){
   for(const x of mats){
    if(precision)paintShell(x.mat,hex);
+   else if(x.paint)x.paint(hex);
    else if(x.body)x.mat.color.set(hex);
   }
   wake();

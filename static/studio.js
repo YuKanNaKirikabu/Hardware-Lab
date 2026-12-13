@@ -87,6 +87,7 @@ export function finishSurfaces(root,renderer,units=1){
  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
  tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipMapLinearFilter;
  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+ const authored=root.children.some(n=>n.userData.assembly==="catalog");
  const seen=new Set();
  root.traverse(node=>{
   if(!node.isMesh)return;
@@ -99,15 +100,19 @@ export function finishSurfaces(root,renderer,units=1){
    if(!metal&&!grip&&!/FR4|cell label|solder mask|flex|polyimide/.test(mat.name))continue;
    const micro=/^PCB \/|^epoxy|^FR4|^pin-one|solder mask/.test(mat.name);
    const kind=(metal?2:grip?1:0)+(micro?3:0);
-   if(/brushed steel/.test(mat.name))mat.roughness=.32;
-   if(/rubber|thumb grip/.test(mat.name))mat.roughness=.78;
-   if(/ABS/.test(mat.name)){
+   // Catalogue assets carry individual roughness values for each finish. A grip and a
+   // polished cap may use the same polymer but have different surface treatments.
+   if(authored&&mat.normalMap)continue;
+   if(!authored&&/brushed steel/.test(mat.name))mat.roughness=.32;
+   if(!authored&&/rubber|thumb grip/.test(mat.name))mat.roughness=.78;
+   if(!authored&&/ABS/.test(mat.name)){
     mat.roughness=.48;mat.metalness=.012;mat.envMapIntensity=.72;
    }
-   if(/solder mask|FR4/.test(mat.name)){
+   if(!authored&&/solder mask|FR4/.test(mat.name)){
     mat.roughness=.48;mat.metalness=.065;mat.envMapIntensity=.56;
    }
-   mat.customProgramCacheKey=()=>"hdh-finish-"+kind+"-"+units;
+   const scatter=micro?.042:metal?.094:authored?.066:.114;
+   mat.customProgramCacheKey=()=>"hdh-finish-"+kind+"-"+units+"-"+scatter;
    mat.onBeforeCompile=shader=>{
     shader.uniforms.finishNoise={value:tex};
     shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vSurface=position;");
@@ -122,7 +127,7 @@ export function finishSurfaces(root,renderer,units=1){
       diffuseColor.rgb *= 1.0 + ${micro?".034*grain.g":metal?".042*brush":".065*grain.g"};`)
      .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       vec3 scatter = vec3(grain.r,${metal?"brush":"grain.g"},grain.b);
-      normal=normalize(normal+scatter*${micro?".042":metal?".094":grip?".114":".052"});`);
+      normal=normalize(normal+scatter*${scatter.toFixed(3)});`);
    };
   }
  });

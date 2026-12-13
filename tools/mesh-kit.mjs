@@ -31,7 +31,7 @@ export function add(part,material,geom,x,y,z,rotation=[0,0,0],scale=[1,1,1],proj
     n.fromBufferAttribute(normal,i).applyNormalMatrix(norm);
     part.bounds.expandByPoint(p);
     b.pos.push(p.x,p.y,p.z);b.normal.push(n.x,n.y,n.z);
-    const [u,v] = projection ? projection(p,n) : [uv.getX(i),1-uv.getY(i)];
+    const [u,v] = projection ? projection(p,n,i,uv) : [uv.getX(i),1-uv.getY(i)];
     b.uv.push(u,v);
   }
   for(let i=0;i<(index?.length??position.count);i++) b.idx.push(base+(index?index[i]:i));
@@ -48,9 +48,9 @@ export function disk(o,m,x,y,z,r,d,axis="z",segments=32){
 export function torus(o,m,x,y,z,r,t,rot=[0,0,0],segments=44){
   return add(o,m,new T.TorusGeometry(r,t,6,segments),x,y,z,rot);
 }
-export function turn(o,m,x,y,z,profile,segments=56){
+export function turn(o,m,x,y,z,profile,segments=56,projection){
   const geom=new T.LatheGeometry(profile.map(([r,d])=>new T.Vector2(r,d)),segments);
-  return add(o,m,geom,x,y,z,[Math.PI/2,0,0]);
+  return add(o,m,geom,x,y,z,[Math.PI/2,0,0],undefined,projection);
 }
 export function wire(o,m,pts,r,sides=8){
   const curve = new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a)));
@@ -118,18 +118,31 @@ export function exportGLB(filename,assembly="hdh",scale=SCALE){
     return doc.accessors.push(a)-1;
   }
   const banks=new Map(),swatches=new Map(),clips=new Map();
+  function textureIndex(key){
+    if(!banks.has(key)){
+      const bufferView=put(getMap(key).png);
+      const source=doc.images.push({name:key,bufferView,mimeType:"image/png"})-1;
+      banks.set(key,doc.textures.push({source})-1);
+    }
+    return banks.get(key);
+  }
   function finish(id){
     if(swatches.has(id))return swatches.get(id);
     const m=materials.get(id);
     m.texture=getMap(m.map);
-    if(!banks.has(m.map)){
-      const bufferView=put(m.texture.png);
-      const source=doc.images.push({name:m.map,bufferView,mimeType:"image/png"})-1;
-      banks.set(m.map,doc.textures.push({source})-1);
-    }
+    const base=textureIndex(m.map);
     const pbrMetallicRoughness={baseColorFactor:[...m.color.toArray(),1],metallicFactor:m.metallic,
-      roughnessFactor:m.roughness,baseColorTexture:{index:banks.get(m.map)}};
+      roughnessFactor:m.roughness,baseColorTexture:{index:base}};
     const material={name:id,pbrMetallicRoughness};
+    if(m.normalMap){
+      m.reliefTexture=getMap(m.normalMap);
+      material.normalTexture={index:textureIndex(m.normalMap),scale:m.normalScale??1};
+    }
+    if(m.coat){
+      doc.extensionsUsed=["KHR_materials_clearcoat"];
+      material.extensions={KHR_materials_clearcoat:{clearcoatFactor:m.coat,clearcoatRoughnessFactor:m.coatRoughness??.17}};
+    }
+    if(m.glow)material.emissiveFactor=m.color.clone().multiplyScalar(m.glow).toArray();
     if(m.map==="legend")Object.assign(material,{alphaMode:"MASK",alphaCutoff:.42});
     if(m.map==="display"||m.map==="touch"){
       material.emissiveFactor=[.52,.52,.52];material.emissiveTexture={index:banks.get(m.map)};
