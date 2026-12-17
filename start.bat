@@ -4,6 +4,7 @@ title Hardware Lab
 cd /d "%~dp0"
 set "PYTHONUTF8=1"
 set "HARDWARE_LAB_DEFAULT_PORT=1040"
+if "%PORT_MANAGER_MODE%"=="1" if defined PORT set "HARDWARE_LAB_PORT=%PORT%"
 if not defined HARDWARE_LAB_PORT if not defined PORT set "HARDWARE_LAB_PORT=%HARDWARE_LAB_DEFAULT_PORT%"
 if exist ".venv\Scripts\python.exe" (
   set "LAB_PYTHON=.venv\Scripts\python.exe"
